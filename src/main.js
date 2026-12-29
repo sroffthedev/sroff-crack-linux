@@ -2754,10 +2754,105 @@ ipcMain.handle('run-redist-installer', async (_event, installerPath) => {
     if (!installerPath || !fs.existsSync(installerPath)) {
         return { ok: false, error: 'Installateur introuvable.' };
     }
+    if (process.platform !== 'win32') {
+        const runner = resolveLinuxWindowsRunner();
+        if (!runner) {
+            return { ok: false, error: 'Wine ou Proton (umu-run) est requis pour lancer cet installeur sous Linux.' };
+        }
+        try {
+            const p = spawn(runner, [installerPath], { cwd: path.dirname(installerPath), detached: true, stdio: 'ignore' });
+            p.unref();
+            return { ok: true };
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Erreur lancement Wine' };
+        }
+    }
     const err = await shell.openPath(installerPath);
     if (err) return { ok: false, error: err };
     return { ok: true };
 });
+
+if (process.platform !== 'win32') {
+    ipcMain.removeHandler('scan-frost-library');
+    ipcMain.handle('scan-frost-library', async () => {
+        const games = [];
+        const seen = new Set();
+        for (const root of getSroffGamesRoots()) {
+            let entries = [];
+            try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { continue; }
+            for (const ent of entries) {
+                if (!ent.isDirectory()) continue;
+                const fullPath = path.join(root, ent.name);
+                if (seen.has(fullPath)) continue;
+                seen.add(fullPath);
+                games.push({
+                    title: ent.name,
+                    path: fullPath,
+                    folderName: ent.name,
+                });
+            }
+        }
+        return { ok: true, games };
+    });
+
+    ipcMain.removeHandler('find-executables');
+    ipcMain.handle('find-executables', async (_event, gamePath) => {
+        if (!gamePath || !fs.existsSync(gamePath)) return { ok: true, executables: [] };
+        const found = [];
+        const skipDirs = new Set(['_commonredist', '_redist', 'redist', 'redistributables', '__pycache__', 'directx']);
+        const skipFiles = new Set(['unins000.exe', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'crashpad_handler.exe']);
+        const queue = [{ dir: gamePath, depth: 0 }];
+        while (queue.length > 0) {
+            const { dir, depth } = queue.shift();
+            if (depth > 4) continue;
+            let entries = [];
+            try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+            for (const ent of entries) {
+                const full = path.join(dir, ent.name);
+                if (ent.isFile()) {
+                    const low = ent.name.toLowerCase();
+                    if (skipFiles.has(low) || /^unins\d*\.exe$/i.test(low) || /redist|dxsetup|vcredist/i.test(low)) continue;
+                    if (low.endsWith('.x86_64') || low.endsWith('.x86') || low.endsWith('.sh') || low.endsWith('.exe')) {
+                        found.push(full);
+                    }
+                } else if (ent.isDirectory() && !skipDirs.has(ent.name.toLowerCase())) {
+                    queue.push({ dir: full, depth: depth + 1 });
+                }
+            }
+        }
+        return { ok: true, executables: found };
+    });
+
+    ipcMain.removeHandler('launch-executable');
+    ipcMain.handle('launch-executable', async (_event, exePath) => {
+        return launchAndTrackGame({ exePath, gamePath: path.dirname(String(exePath || '')), gameTitle: path.basename(path.dirname(String(exePath || ''))) });
+    });
+
+    ipcMain.removeHandler('pick-executable');
+    ipcMain.handle('pick-executable', async (_event, gamePath) => {
+        const { dialog } = require('electron');
+        const win = mainAppWindow && !mainAppWindow.isDestroyed() ? mainAppWindow : null;
+        const res = await dialog.showOpenDialog(win, {
+            title: 'Choisir l\'exécutable du jeu',
+            defaultPath: gamePath && fs.existsSync(gamePath) ? gamePath : os.homedir(),
+            properties: ['openFile'],
+            filters: [
+                { name: 'Exécutables (Linux / Wine)', extensions: ['exe', 'x86_64', 'x86', 'sh', 'AppImage'] },
+                { name: 'Tous les fichiers', extensions: ['*'] },
+            ],
+        });
+        if (res.canceled || !res.filePaths?.[0]) return { ok: false };
+        return { ok: true, path: res.filePaths[0] };
+    });
+
+    ipcMain.removeHandler('open-folder');
+    ipcMain.handle('open-folder', async (_event, folderPath) => {
+        if (!folderPath || !fs.existsSync(folderPath)) return { ok: false, error: 'Dossier introuvable' };
+        const err = await shell.openPath(folderPath);
+        if (err) return { ok: false, error: err };
+        return { ok: true };
+    });
+}
 
 ipcMain.handle('discord-rpc-set-enabled', async (_event, enabled) => {
     discordRpcEnabled = Boolean(enabled);
