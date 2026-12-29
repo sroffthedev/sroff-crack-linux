@@ -8,6 +8,7 @@ import argparse
 import fcntl
 import os
 import select
+import shutil
 import signal
 import socket
 import struct
@@ -19,14 +20,16 @@ IFF_TUN = 0x0001
 IFF_NO_PI = 0x1000
 IFACE_NAME = "sroff0"
 
+IP_BIN = shutil.which("ip") or next((p for p in ("/sbin/ip", "/usr/sbin/ip", "/bin/ip") if os.path.exists(p)), "ip")
+
 
 def run_ip(args):
-    subprocess.run(["ip", *args], check=True)
+    subprocess.run([IP_BIN, *args], check=True)
 
 
 def cleanup_iface():
     try:
-        subprocess.run(["ip", "link", "delete", IFACE_NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([IP_BIN, "link", "delete", IFACE_NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 

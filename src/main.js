@@ -603,7 +603,11 @@ ipcMain.handle('manual-download-detach', async () => {
     return { ok: true };
 });
 
-ipcMain.handle('manual-download-capture', async (event, { destination, downloadId, gameTitle }) => {
+ipcMain.handle('manual-download-capture', async (event, payload) => {
+    const downloadId = payload?.downloadId;
+    const gameTitle = payload?.gameTitle;
+    const url = payload?.url;
+    const destination = ensureWritableDestination(payload?.destination);
     const { session } = require('electron');
     const { spawn } = require('node:child_process');
 
@@ -1436,11 +1440,31 @@ async function runNativeDownload(entry) {
     }
 }
 
+function ensureWritableDestination(rawDest) {
+    let dest = String(rawDest || '').trim();
+    if (process.platform === 'win32') return dest;
+    const baseName = path.basename(dest.replace(/\\/g, '/')) || 'Game';
+    if (!dest || /^[A-Za-z]:[\\/]/.test(dest) || dest.startsWith('/sroff-crack-game')) {
+        dest = path.join(os.homedir(), 'sroff-crack-game', baseName);
+    }
+    try {
+        fs.mkdirSync(dest, { recursive: true });
+        const probe = path.join(dest, `.sroff_w_${Date.now()}`);
+        fs.writeFileSync(probe, '1');
+        fs.unlinkSync(probe);
+        return dest;
+    } catch {
+        const fallback = path.join(os.homedir(), 'sroff-crack-game', baseName);
+        try { fs.mkdirSync(fallback, { recursive: true }); } catch {}
+        return fallback;
+    }
+}
+
 ipcMain.removeHandler('start-download');
 ipcMain.handle('start-download', async (event, payload) => {
     const id = payload?.downloadId || payload?.id;
     const url = toPixelDrainDirectUrl(payload?.url);
-    const destination = payload?.destination;
+    const destination = ensureWritableDestination(payload?.destination);
     const gameName = payload?.gameName || 'Jeu';
     if (!id || !url || !destination) return { ok: false, error: 'Paramètres invalides' };
 
@@ -2978,6 +3002,7 @@ ipcMain.handle('lan-tun-start', async (event, { myIp, peers }) => {
     const tunWorkDir = path.join(os.tmpdir(), 'sroff-lan-tun');
     const helperExe = path.join(tunWorkDir, 'tun-helper.exe');
     const wintunDllDst = path.join(tunWorkDir, 'wintun.dll');
+    const linuxHelperDst = path.join(tunWorkDir, 'linux-tun-helper.py');
     if (isWin) {
         try {
             fs.mkdirSync(tunWorkDir, { recursive: true });
@@ -2992,6 +3017,18 @@ ipcMain.handle('lan-tun-start', async (event, { myIp, peers }) => {
             syncFile(wintunDllSrc, wintunDllDst);
         } catch (err) {
             return { ok: false, error: err?.message || 'Impossible de préparer tun-helper.exe.' };
+        }
+    } else {
+        if (!fs.existsSync('/dev/net/tun')) {
+            return { ok: false, error: 'Périphérique /dev/net/tun introuvable sur ce noyau Linux.' };
+        }
+        try {
+            fs.mkdirSync(tunWorkDir, { recursive: true, mode: 0o755 });
+            try { fs.chmodSync(tunWorkDir, 0o755); } catch {}
+            fs.copyFileSync(linuxHelperPy, linuxHelperDst);
+            fs.chmodSync(linuxHelperDst, 0o755);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Impossible de préparer linux-tun-helper.py.' };
         }
     }
 
@@ -3077,9 +3114,11 @@ ipcMain.handle('lan-tun-start', async (event, { myIp, peers }) => {
                 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
                 const cmd = isRoot ? 'python3' : 'pkexec';
                 const args = isRoot
-                    ? [linuxHelperPy, '--ip', cleanIp, '--ipc-port', String(ipcPort)]
-                    : ['python3', linuxHelperPy, '--ip', cleanIp, '--ipc-port', String(ipcPort)];
-                const helperProc = spawn(cmd, args, { stdio: 'ignore' });
+                    ? [linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)]
+                    : ['python3', linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)];
+                const helperProc = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+                let helperErr = '';
+                helperProc.stderr?.on('data', (d) => { helperErr += d.toString(); });
                 helperProc.on('error', () => {
                     if (!lanTun.active) {
                         stopLanTun();
@@ -3089,7 +3128,8 @@ ipcMain.handle('lan-tun-start', async (event, { myIp, peers }) => {
                 helperProc.on('exit', (code) => {
                     if (code !== 0 && !lanTun.active) {
                         stopLanTun();
-                        finish({ ok: false, error: 'Autorisation root (pkexec) refusée ou /dev/net/tun indisponible.' });
+                        const detail = helperErr.trim().split(/\r?\n/).pop() || '';
+                        finish({ ok: false, error: detail || 'Autorisation root (pkexec) refusée ou /dev/net/tun indisponible.' });
                     }
                 });
             }
