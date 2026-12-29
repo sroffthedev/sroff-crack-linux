@@ -43,13 +43,7 @@
       ],
       "icon": "assets/frostapp.png",
       "category": "Game",
-      "artifactName": "sroff-crack-${version}-${arch}.${ext}",
-      "desktop": {
-        "Name": "sroff-crack",
-        "Comment": "Lanceur de jeux et LAN sroff-crack",
-        "Categories": "Game;",
-        "MimeType": "x-scheme-handler/sroffcrack;"
-      }
+      "artifactName": "sroff-crack-${version}-${arch}.${ext}"
     }
   },
   "dependencies": {
