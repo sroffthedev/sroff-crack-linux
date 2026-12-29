@@ -3317,26 +3317,73 @@ ipcMain.handle('lan-tun-start', async (event, { myIp, peers }) => {
                 });
             } else {
                 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-                const cmd = isRoot ? 'python3' : 'pkexec';
-                const args = isRoot
-                    ? [linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)]
-                    : ['python3', linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)];
-                const helperProc = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-                let helperErr = '';
-                helperProc.stderr?.on('data', (d) => { helperErr += d.toString(); });
-                helperProc.on('error', () => {
-                    if (!lanTun.active) {
+                const optHelper = '/opt/sroff-crack/linux-tun-helper.py';
+                const trySudoNoPass = !isRoot && fs.existsSync(optHelper);
+
+                const spawnLinuxHelper = (cmd, args, onFail) => {
+                    const helperProc = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+                    let helperErr = '';
+                    helperProc.stderr?.on('data', (d) => { helperErr += d.toString(); });
+                    helperProc.on('error', () => {
+                        if (!lanTun.active) onFail('Commande introuvable: ' + cmd);
+                    });
+                    helperProc.on('exit', (code) => {
+                        if (code !== 0 && !lanTun.active) {
+                            onFail(helperErr.trim().split(/\r?\n/).pop() || `Code ${code}`);
+                        }
+                    });
+                };
+
+                const runPkexecOrZenity = () => {
+                    spawnLinuxHelper('pkexec', ['python3', linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)], (pkErr) => {
+                        if (/authority|Not authorized|dismissed|introuvable/i.test(pkErr)) {
+                            const zen = spawn('zenity', ['--password', '--title=sroff-crack LAN'], { stdio: ['ignore', 'pipe', 'ignore'] });
+                            let pw = '';
+                            zen.stdout?.on('data', (d) => { pw += d.toString(); });
+                            zen.on('error', () => {
+                                if (!lanTun.active) {
+                                    stopLanTun();
+                                    finish({ ok: false, error: `Polkit indisponible (${pkErr}). Lance l'installateur install-linux.sh pour configurer le LAN sans mot de passe.` });
+                                }
+                            });
+                            zen.on('exit', (zCode) => {
+                                if (zCode !== 0 || !pw.trim()) {
+                                    if (!lanTun.active) {
+                                        stopLanTun();
+                                        finish({ ok: false, error: 'Autorisation administrateur annulée.' });
+                                    }
+                                    return;
+                                }
+                                const sudoProc = spawn('sudo', ['-S', 'python3', linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)], { stdio: ['pipe', 'ignore', 'pipe'] });
+                                let sErr = '';
+                                sudoProc.stderr?.on('data', (d) => { sErr += d.toString(); });
+                                try { sudoProc.stdin.write(pw.trim() + '\n'); sudoProc.stdin.end(); } catch {}
+                                sudoProc.on('exit', (sCode) => {
+                                    if (sCode !== 0 && !lanTun.active) {
+                                        stopLanTun();
+                                        finish({ ok: false, error: sErr.trim().split(/\r?\n/).pop() || 'Mot de passe sudo incorrect ou /dev/net/tun indisponible.' });
+                                    }
+                                });
+                            });
+                        } else if (!lanTun.active) {
+                            stopLanTun();
+                            finish({ ok: false, error: pkErr || 'Autorisation root refusée ou /dev/net/tun indisponible.' });
+                        }
+                    });
+                };
+
+                if (isRoot) {
+                    spawnLinuxHelper('python3', [linuxHelperDst, '--ip', cleanIp, '--ipc-port', String(ipcPort)], (errMsg) => {
                         stopLanTun();
-                        finish({ ok: false, error: 'pkexec ou python3 introuvable pour créer la carte réseau virtuelle (/dev/net/tun).' });
-                    }
-                });
-                helperProc.on('exit', (code) => {
-                    if (code !== 0 && !lanTun.active) {
-                        stopLanTun();
-                        const detail = helperErr.trim().split(/\r?\n/).pop() || '';
-                        finish({ ok: false, error: detail || 'Autorisation root (pkexec) refusée ou /dev/net/tun indisponible.' });
-                    }
-                });
+                        finish({ ok: false, error: errMsg });
+                    });
+                } else if (trySudoNoPass) {
+                    spawnLinuxHelper('sudo', ['-n', 'python3', optHelper, '--ip', cleanIp, '--ipc-port', String(ipcPort)], () => {
+                        runPkexecOrZenity();
+                    });
+                } else {
+                    runPkexecOrZenity();
+                }
             }
             setTimeout(() => {
                 if (!lanTun.active) {
