@@ -1,6 +1,6 @@
 {
   "name": "sroff-crack",
-  "version": "4.4.66",
+  "version": "4.4.67",
   "description": "sroff-crack (Linux)",
   "author": "sroff",
   "main": "src/main.js",

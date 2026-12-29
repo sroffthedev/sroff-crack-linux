@@ -3643,6 +3643,44 @@ function setupTrayAndProtocol() {
                             appUserModelId: 'com.sroff.crack',
                         });
                     }
+                } else {
+                    const dataDir = path.join(os.homedir(), '.local', 'share', 'sroff-crack');
+                    const iconDst = path.join(dataDir, 'icon.png');
+                    const iconSrc = path.join(__dirname, '..', 'assets', 'frostapp.png');
+                    try {
+                        fs.mkdirSync(dataDir, { recursive: true });
+                        if (fs.existsSync(iconSrc)) fs.copyFileSync(iconSrc, iconDst);
+                    } catch {}
+                    const execTarget = process.env.APPIMAGE || process.execPath;
+                    const execFlags = process.env.APPIMAGE ? '--appimage-extract-and-run --no-sandbox %U' : '--no-sandbox %U';
+                    const desktopEntry = [
+                        '[Desktop Entry]',
+                        'Type=Application',
+                        'Name=sroff-crack',
+                        'Comment=Lanceur de jeux et LAN sroff-crack',
+                        `Exec=${execTarget} ${execFlags}`,
+                        `Icon=${fs.existsSync(iconDst) ? iconDst : 'applications-games'}`,
+                        'Terminal=false',
+                        'Categories=Game;',
+                        'MimeType=x-scheme-handler/sroffcrack;',
+                        'StartupWMClass=sroff-crack',
+                        '',
+                    ].join('\n');
+                    const appsDir = path.join(os.homedir(), '.local', 'share', 'applications');
+                    const appShortcut = path.join(appsDir, 'sroff-crack.desktop');
+                    try {
+                        fs.mkdirSync(appsDir, { recursive: true });
+                        fs.writeFileSync(appShortcut, desktopEntry, { encoding: 'utf8', mode: 0o755 });
+                        fs.chmodSync(appShortcut, 0o755);
+                    } catch {}
+                    const desktopDir = app.getPath('desktop');
+                    const desktopShortcut = path.join(desktopDir, 'sroff-crack.desktop');
+                    if (fs.existsSync(desktopShortcut)) {
+                        try {
+                            fs.writeFileSync(desktopShortcut, desktopEntry, { encoding: 'utf8', mode: 0o755 });
+                            fs.chmodSync(desktopShortcut, 0o755);
+                        } catch {}
+                    }
                 }
 
                 const verFile = path.join(app.getPath('userData'), 'last-run-version.txt');
