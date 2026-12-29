@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="fr" data-theme="slate">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sroff-crack</title>
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('sroff_v4_prefs') || '{}');
+      var r = document.documentElement;
+      if (p.theme) r.setAttribute('data-theme', p.theme);
+      if (p.customTheme) {
+        var ct = p.customTheme;
+        if (ct.bg) r.style.setProperty('--bg', ct.bg);
+        if (ct.surface) r.style.setProperty('--surface', ct.surface);
+        if (ct.surface2) r.style.setProperty('--surface-2', ct.surface2);
+        if (ct.border) r.style.setProperty('--border', ct.border);
+        if (ct.text) r.style.setProperty('--text', ct.text);
+        if (ct.accent) r.style.setProperty('--accent', ct.accent);
+      }
+      if (p.accent) r.style.setProperty('--accent', p.accent);
+      if (p.radius != null) r.style.setProperty('--radius', p.radius + 'px');
+      var dm = { compact: '200px', normal: '240px', large: '305px' };
+      if (p.density && dm[p.density]) r.style.setProperty('--card-min', dm[p.density]);
+    } catch (e) { }
+  </script>
+  <link rel="stylesheet" href="styles/redesign.css" />
+</head>
+
+<body>
+  <div id="bg-layer" class="bg-layer"></div>
+
+  <div class="app-frame">
+    <!-- CLEAN DESKTOP HEADER -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <img src="../assets/frostapp.png" class="brand-icon" alt="" onerror="this.style.display='none'" />
+          <span class="brand-text">sroff-crack</span>
+        </div>
+
+        <nav class="top-nav">
+          <button class="nav-tab active" data-view="discover">
+            <span class="nav-icon" data-icon="shopping-bag"></span>
+            <span>Catalogue</span>
+          </button>
+          <button class="nav-tab" data-view="library">
+            <span class="nav-icon" data-icon="library"></span>
+            <span>Bibliothèque</span>
+            <span id="badge-local" class="tab-count hidden">0</span>
+            <span id="badge-lib-updates" class="tab-count tab-count-warn hidden"
+              title="Mises à jour de jeux disponibles">0 MAJ</span>
+          </button>
+          <button class="nav-tab" data-view="downloads">
+            <span class="nav-icon" data-icon="download"></span>
+            <span>Téléchargements</span>
+            <span id="badge-dl" class="tab-count hidden">0</span>
+          </button>
+          <button class="nav-tab" data-view="add">
+            <span class="nav-icon" data-icon="plus"></span>
+            <span>Ajouter</span>
+          </button>
+          <button class="nav-tab" data-view="customize">
+            <span class="nav-icon" data-icon="settings"></span>
+            <span>Paramètres</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="search-box">
+          <span id="icon-search" class="search-ico"></span>
+          <input id="search-input" type="search" placeholder="Rechercher un jeu... (Ctrl+K)" />
+        </div>
+        <button id="activity-btn" class="activity-btn" type="button" title="Activité en direct & Amis">
+          <span class="tb-icon" data-tb="users"></span>
+          <span id="activity-count" class="activity-count hidden">0</span>
+        </button>
+        <button id="topbar-room-btn" class="activity-btn" type="button" title="Jouer en LAN avec des amis">
+          <span class="tb-icon" data-tb="network"></span>
+          <span id="topbar-room-badge" class="activity-count hidden">0</span>
+        </button>
+        <button id="random-game-btn" class="dice-btn" title="Jeu aléatoire">
+          <span class="tb-icon" data-tb="dice"></span>
+        </button>
+        <button id="auth-btn" class="btn btn-subtle auth-login-btn" title="Connexion Google">Connexion</button>
+        <div id="auth-user-wrap" class="auth-user-wrap hidden">
+          <button id="avatar-btn" class="avatar-btn" title="Compte connecté"></button>
+          <div id="auth-popover" class="auth-popover">
+            <div class="auth-pop-email" id="auth-pop-email"></div>
+            <button id="open-profile-btn" class="btn btn-subtle auth-pop-btn" type="button">Profil &amp; Stats</button>
+            <label class="btn btn-subtle auth-pop-btn">
+              Changer la photo de profil
+              <input id="pdp-file-input" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="sync-stats-btn" class="btn btn-subtle auth-pop-btn"><span class="tb-icon" data-tb="refresh"></span> Synchroniser mes stats</button>
+            <button id="logout-btn" class="btn btn-danger auth-pop-btn">Se déconnecter</button>
+          </div>
+        </div>
+        <div class="win-controls">
+          <button id="win-min" class="win-btn" title="Réduire"></button>
+          <button id="win-max" class="win-btn" title="Agrandir"></button>
+          <button id="win-close" class="win-btn win-close" title="Fermer"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-body">
+      <!-- VIEW: CATALOGUE -->
+      <section id="view-discover" class="view active">
+        <div id="hero-banner" class="hero-banner">
+          <div id="hero-bg" class="hero-bg"></div>
+          <div class="hero-inner">
+            <div class="hero-text">
+              <span class="hero-eyebrow">Derniers ajouts de sroff-crack • <span id="hero-count">0</span> titres</span>
+              <h1 id="hero-title" class="hero-title">Chargement...</h1>
+              <p id="hero-desc" class="hero-desc"></p>
+              <div class="hero-actions">
+                <button id="hero-open-btn" class="btn btn-primary">Ouvrir la page</button>
+                <button id="hero-next-btn" class="btn btn-subtle">Jeu suivant</button>
+                <button id="hero-view-all-btn" class="btn btn-subtle">Voir tout</button>
+              </div>
+            </div>
+            <div class="hero-media">
+              <img id="hero-img" alt="" />
+            </div>
+          </div>
+        </div>
+
+        <div class="catalog-bar">
+          <div class="catalog-filters">
+            <button class="filter-tab active" data-filter="all">Tous</button>
+            <button class="filter-tab" data-filter="recent">Derniers ajouts</button>
+            <button class="filter-tab" data-filter="online">Multijoueur / Co-op</button>
+          </div>
+          <div class="catalog-selects">
+            <select id="size-select" class="select-control">
+              <option value="">Toutes tailles</option>
+              <option value="small">&lt; 2 Go</option>
+              <option value="medium">2 – 15 Go</option>
+              <option value="large">15+ Go</option>
+            </select>
+            <select id="category-select" class="select-control">
+              <option value="">Toutes les catégories</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="games-grid" class="games-grid">
+          <div class="empty-box">Chargement du catalogue...</div>
+        </div>
+
+        <div id="pagination" class="pagination hidden">
+          <button id="prev-page" class="btn btn-subtle"></button>
+          <span id="page-indicator" class="page-indicator">1 / 1</span>
+          <button id="next-page" class="btn btn-subtle"></button>
+        </div>
+      </section>
+
+      <!-- VIEW: DEDICATED GAME PAGE -->
+      <section id="view-game" class="view">
+        <div class="game-page-nav">
+          <button id="game-back-btn" class="btn btn-subtle"></button>
+          <span id="game-breadcrumb" class="muted"></span>
+        </div>
+
+        <div class="game-page-hero">
+          <div id="page-hero-bg" class="game-page-hero-bg"></div>
+          <div class="game-page-hero-content">
+            <img id="page-cover" class="game-page-cover" alt="" />
+            <div class="game-page-head">
+              <h1 id="page-title"></h1>
+              <div id="page-tags" class="card-tags"></div>
+              <div class="game-page-meta-inline">
+                <span>Sortie : <strong id="page-date">—</strong></span>
+                <span>Taille : <strong id="page-size">—</strong></span>
+                <span>Mode : <strong id="page-online">Solo</strong></span>
+                <span id="page-length-wrap" class="hidden">Durée : <strong id="page-length">—</strong></span>
+                <span id="page-version-wrap" class="hidden">Installé : <strong id="page-version">—</strong></span>
+              </div>
+              <div id="page-dl-actions" class="game-page-actions"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-page-grid">
+          <div class="game-page-main">
+            <div id="page-screenshots" class="shots-grid"></div>
+            <div class="surface-box" id="game-reviews-box">
+              <div class="req-header">
+                <h3>Avis &amp; Notes de la communauté</h3>
+                <span id="game-reviews-summary" class="reviews-summary-badge">Aucun avis</span>
+              </div>
+              <div id="reviews-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour laisser une note et un avis.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+              <div id="game-review-form" class="game-review-form">
+                <div class="review-stars-row">
+                  <span class="muted" style="font-size:0.84rem">Votre note :</span>
+                  <div id="review-stars-input" class="review-stars-picker" role="radiogroup"
+                    aria-label="Note sur 5 étoiles">
+                    <button type="button" class="review-star-btn" data-star="1" title="1 étoile">★</button>
+                    <button type="button" class="review-star-btn" data-star="2" title="2 étoiles">★</button>
+                    <button type="button" class="review-star-btn" data-star="3" title="3 étoiles">★</button>
+                    <button type="button" class="review-star-btn" data-star="4" title="4 étoiles">★</button>
+                    <button type="button" class="review-star-btn" data-star="5" title="5 étoiles">★</button>
+                  </div>
+                </div>
+                <textarea id="game-review-input" class="text-input bug-textarea" style="min-height:72px" maxlength="280"
+                  placeholder="Court avis (ex: « Fonctionne nickel, manette OK »)..."></textarea>
+                <div class="inline-row" style="justify-content:flex-end;flex-wrap:wrap">
+                  <button id="game-review-delete-btn" class="btn btn-danger hidden" type="button">Supprimer mon
+                    avis</button>
+                  <button id="game-review-submit-btn" class="btn btn-primary" type="button">Publier mon avis</button>
+                </div>
+              </div>
+              <div id="game-reviews-list" class="reviews-list"></div>
+            </div>
+          </div>
+
+          <aside class="game-page-side">
+            <div class="surface-box">
+              <h3>À propos du jeu</h3>
+              <p id="page-desc" class="page-desc"></p>
+            </div>
+            <div class="surface-box">
+              <div class="req-header">
+                <h3>Configuration requise</h3>
+                <div class="req-tabs">
+                  <button class="req-tab active" data-req="min">Minimale</button>
+                  <button class="req-tab" data-req="rec">Recommandée</button>
+                </div>
+              </div>
+              <div id="page-req-min" class="req-box"></div>
+              <div id="page-req-rec" class="req-box hidden"></div>
+            </div>
+          </aside>
+        </div>
+
+        <div id="similar-games-box" class="surface-box hidden" style="margin-top:16px">
+          <h3>Si tu as aimé ce jeu...</h3>
+          <div id="similar-games-grid" class="similar-games-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW: INTEGRATED STEAMRIP / MANUAL DOWNLOAD -->
+      <section id="view-manual-dl" class="view">
+        <div class="manual-dl-bar">
+          <div class="inline-row" style="align-items:center">
+            <button id="manual-btn-steamrip" class="btn btn-primary"><span class="tb-icon" data-tb="chevLeft"></span> Retour</button>
+            <button id="manual-btn-back" class="btn btn-subtle" title="Page précédente"><span class="tb-icon" data-tb="chevLeft"></span></button>
+            <button id="manual-btn-reload" class="btn btn-subtle" title="Actualiser"><span class="tb-icon" data-tb="refresh"></span></button>
+          </div>
+          <div id="manual-url-pill" class="manual-url-pill">Chargement...</div>
+          <div class="inline-row" style="align-items:center;gap:6px">
+            <button id="manual-btn-devtools" class="btn btn-subtle hidden" type="button" title="Ouvrir les DevTools sur la page de téléchargement">DevTools</button>
+            <button id="manual-btn-cancel" class="btn btn-danger">Annuler</button>
+          </div>
+        </div>
+        <div id="manual-tuto-bar" class="manual-tuto-bar">
+          <div id="manual-tuto-text" class="manual-tuto-text"></div>
+          <div id="manual-tuto-visual"></div>
+        </div>
+        <webview id="inline-dl-webview" partition="persist:sroff-manual-dl" allowpopups></webview>
+      </section>
+
+      <!-- VIEW: LIBRARY -->
+      <section id="view-library" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Bibliothèque locale</h2>
+            <p class="muted">Jeux installés dans vos dossiers sroff-crack-game <span id="library-total-size"></span></p>
+          </div>
+          <div class="inline-row">
+            <select id="library-sort-select" class="select-control" title="Trier la bibliothèque">
+              <option value="az">Nom A–Z</option>
+              <option value="most-played">Plus joués</option>
+              <option value="recent">Récemment joués</option>
+              <option value="size">Plus lourds</option>
+            </select>
+            <button id="check-all-updates-btn" class="btn btn-subtle"><span class="tb-icon" data-tb="refresh"></span> Vérifier toutes les MAJ</button>
+            <button id="rescan-lib-btn" class="btn btn-primary">Actualiser</button>
+          </div>
+        </div>
+        <div id="library-grid" class="games-grid"></div>
+      </section>
+
+      <!-- VIEW: DOWNLOADS -->
+      <section id="view-downloads" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Téléchargements</h2>
+            <p class="muted">GoFile • BuzzHeavier • PixelDrain — Extraction automatique</p>
+          </div>
+          <div class="inline-row" style="align-items:center;flex-wrap:wrap">
+            <button id="dl-clean-scan-btn" class="btn btn-subtle btn-xs" type="button"
+              title="Scanner les archives et fichiers temporaires orphelins">
+              <span class="tb-icon" data-tb="trash"></span> Nettoyeur
+            </button>
+            <div class="dl-history-dropdown-wrap" id="dl-history-drawer">
+              <button id="dl-history-toggle-btn" class="btn btn-subtle btn-xs" type="button"
+                title="Historique des téléchargements">
+                Historique <span id="dl-history-count" class="dl-hist-pill">0</span> <span class="tb-icon" data-tb="chevDown"></span>
+              </button>
+              <div id="dl-history-body" class="dl-history-popover hidden">
+                <div class="dl-history-pop-head">
+                  <strong>Derniers téléchargements</strong>
+                  <button id="dl-history-clear-btn" class="btn btn-subtle btn-xs" type="button">Vider</button>
+                </div>
+                <div id="dl-history-list" class="dl-history-list">
+                  <div class="empty-box">Aucun téléchargement terminé récemment.</div>
+                </div>
+              </div>
+            </div>
+            <select id="dl-after-action" class="select-control" title="Action automatique à la fin des téléchargements">
+              <option value="none">Après téléchargements : Ne rien faire</option>
+              <option value="sleep">Après téléchargements : Mettre en veille</option>
+              <option value="shutdown">Après téléchargements : Éteindre le PC</option>
+            </select>
+            <div id="disks-bar" class="disks-bar"></div>
+          </div>
+        </div>
+        <div id="dl-cleaner-box" class="settings-card hidden" style="margin-bottom:14px;padding:12px 14px">
+          <div class="inline-row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div>
+              <strong style="font-size:0.95rem">Nettoyeur d'archives &amp; temporaires</strong>
+              <div id="dl-cleaner-summary" class="muted" style="font-size:0.82rem;margin-top:2px">Scan en cours...</div>
+            </div>
+            <div class="inline-row" style="gap:6px">
+              <button id="dl-clean-confirm-btn" class="btn btn-danger btn-xs hidden" type="button">Nettoyer</button>
+              <button id="dl-clean-close-btn" class="btn btn-subtle btn-xs" type="button">Fermer</button>
+            </div>
+          </div>
+          <div id="dl-cleaner-list" style="margin-top:10px;max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:5px"></div>
+        </div>
+        <div id="downloads-list" class="downloads-list">
+          <div class="empty-box">Aucun téléchargement en cours.</div>
+        </div>
+      </section>
+
+      <!-- VIEW: ADD GAME FROM STEAM -> STEAMRIP -->
+      <section id="view-add" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Ajouter un jeu au catalogue</h2>
+            <p class="muted">Recherchez un jeu Steam : s'il est disponible sur SteamRIP, il est ajouté au JSON du site.
+            </p>
+          </div>
+        </div>
+
+        <div id="add-auth-gate" class="status-banner info hidden"
+          style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+          <span>Connectez-vous avec Google pour ajouter des jeux au catalogue.</span>
+          <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+        </div>
+        <div class="surface-box">
+          <form id="steam-search-form" class="inline-row">
+            <input id="steam-search-input" type="search" class="text-input"
+              placeholder="Nom du jeu sur Steam (ex: Hollow Knight, Elden Ring...)" />
+            <button id="steam-search-btn" type="submit" class="btn btn-primary">Rechercher sur Steam</button>
+          </form>
+          <div id="steam-add-status" class="status-banner hidden"></div>
+        </div>
+
+        <div id="steam-results-grid" class="games-grid">
+          <div class="empty-box">Entrez le nom d'un jeu ci-dessus pour rechercher sur Steam.</div>
+        </div>
+      </section>
+
+      <!-- VIEW: PROFILE & STATS -->
+      <section id="view-profile" class="view">
+        <div class="profile-hero">
+          <div class="profile-hero-left">
+            <div id="profile-avatar" class="profile-avatar">SC</div>
+            <div>
+              <div class="profile-name-row">
+                <h2 id="profile-name" class="profile-name">Joueur</h2>
+                <div id="profile-badges" class="hidden"></div>
+              </div>
+              <div id="profile-sub" class="muted">Statistiques de jeu locales &amp; cloud</div>
+            </div>
+          </div>
+          <div class="inline-row">
+            <button id="profile-refresh-btn" class="btn btn-subtle" type="button"><span class="tb-icon" data-tb="refresh"></span> Actualiser</button>
+            <button id="profile-share-btn" class="btn btn-primary" type="button">Partager sur Discord</button>
+          </div>
+        </div>
+
+        <div class="profile-kpis">
+          <div class="profile-kpi-card">
+            <span class="profile-kpi-label">Temps de jeu total</span>
+            <strong id="stat-total-time" class="profile-kpi-val">0h</strong>
+          </div>
+          <div class="profile-kpi-card">
+            <span class="profile-kpi-label">Jeux lancés</span>
+            <strong id="stat-games-played" class="profile-kpi-val">0</strong>
+          </div>
+          <div class="profile-kpi-card">
+            <span class="profile-kpi-label">Jeux installés</span>
+            <strong id="stat-games-installed" class="profile-kpi-val">0</strong>
+          </div>
+          <div class="profile-kpi-card">
+            <span class="profile-kpi-label">Jeu favori</span>
+            <strong id="stat-top-game" class="profile-kpi-val profile-kpi-truncate">—</strong>
+          </div>
+        </div>
+
+        <div class="profile-columns">
+          <div class="surface-box profile-panel">
+            <div class="profile-panel-head">
+              <h3>Top jeux les plus joués</h3>
+              <span id="profile-top-count" class="muted">0</span>
+            </div>
+            <div id="profile-top-games" class="profile-list">
+              <div class="empty-box">Aucune session enregistrée.</div>
+            </div>
+          </div>
+
+          <div class="surface-box profile-panel">
+            <div class="profile-panel-head">
+              <h3>Sessions récentes</h3>
+              <span id="profile-recent-count" class="muted">0</span>
+            </div>
+            <div id="profile-recent-sessions" class="profile-list">
+              <div class="empty-box">Aucune session récente.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: APPEARANCE / SETTINGS -->
+      <section id="view-customize" class="view">
+        <div class="settings-shell">
+          <aside class="settings-sidebar">
+            <div class="settings-sidebar-head">
+              <h2>Paramètres</h2>
+              <p class="muted">Personnalisation &amp; app</p>
+            </div>
+            <nav class="settings-nav">
+              <button class="settings-nav-btn active" data-settings-tab="themes">Thèmes &amp; Couleurs</button>
+              <button class="settings-nav-btn" data-settings-tab="layout">Interface &amp; Grille</button>
+              <button class="settings-nav-btn" data-settings-tab="branding">Logo &amp; Fond d'écran</button>
+              <button class="settings-nav-btn" data-settings-tab="app">Application &amp; MAJ</button>
+              <button class="settings-nav-btn" data-settings-tab="featurerequest">Demande d'ajout</button>
+              <button class="settings-nav-btn" data-settings-tab="bugreport">Rapport de bug</button>
+            </nav>
+            <div class="settings-sidebar-foot">
+              <button id="reset-prefs-btn" class="btn btn-danger" style="width:100%">Réinitialiser tout</button>
+            </div>
+          </aside>
+
+          <div class="settings-content">
+            <!-- PANEL: THEMES -->
+            <div class="settings-panel active" data-settings-panel="themes">
+              <div class="settings-panel-head">
+                <h3>Thèmes &amp; Couleurs</h3>
+                <p class="muted">Choisissez un thème prédéfini ou créez votre propre palette.</p>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-card-title">Thèmes par couleur</div>
+                <div class="presets presets-4col">
+                  <button class="preset-btn" data-theme="slate"><span class="swatch"
+                      style="background:#3b82f6"></span>Bleu Acier</button>
+                  <button class="preset-btn" data-theme="cobalt"><span class="swatch"
+                      style="background:#2563eb"></span>Bleu Nuit</button>
+                  <button class="preset-btn" data-theme="ice"><span class="swatch"
+                      style="background:#38bdf8"></span>Glacier</button>
+                  <button class="preset-btn" data-theme="teal"><span class="swatch"
+                      style="background:#14b8a6"></span>Turquoise</button>
+                  <button class="preset-btn" data-theme="forest"><span class="swatch"
+                      style="background:#10b981"></span>Émeraude</button>
+                  <button class="preset-btn" data-theme="lime"><span class="swatch"
+                      style="background:#84cc16"></span>Citron Vert</button>
+                  <button class="preset-btn" data-theme="graphite"><span class="swatch"
+                      style="background:#e11d48"></span>Rouge Rubis</button>
+                  <button class="preset-btn" data-theme="crimson"><span class="swatch"
+                      style="background:#f43f5e"></span>Bordeaux</button>
+                  <button class="preset-btn" data-theme="sunset"><span class="swatch"
+                      style="background:#f97316"></span>Orange Solaire</button>
+                  <button class="preset-btn" data-theme="sand"><span class="swatch"
+                      style="background:#eab308"></span>Ambre Doré</button>
+                  <button class="preset-btn" data-theme="plum"><span class="swatch"
+                      style="background:#8b5cf6"></span>Violet Royal</button>
+                  <button class="preset-btn" data-theme="sakura"><span class="swatch"
+                      style="background:#ec4899"></span>Rose Sakura</button>
+                  <button class="preset-btn" data-theme="silver"><span class="swatch"
+                      style="background:#cbd5e1"></span>Gris Titane</button>
+                  <button class="preset-btn" data-theme="nord"><span class="swatch"
+                      style="background:#88c0d0"></span>Nordique</button>
+                  <button class="preset-btn" data-theme="oled"><span class="swatch"
+                      style="background:#000000;border:1px solid #fff"></span>Noir OLED</button>
+                  <button class="preset-btn" data-theme="light"><span class="swatch"
+                      style="background:#2563eb;border:1px solid #cbd5e1"></span>Clair</button>
+                </div>
+
+                <div class="settings-divider"></div>
+                <div class="settings-card-title">Thèmes Catppuccin</div>
+                <div class="presets presets-4col">
+                  <button class="preset-btn" data-theme="catppuccin-latte"><span class="swatch"
+                      style="background:#8839ef;border:1px solid #ccd0da"></span>Catppuccin Latte</button>
+                  <button class="preset-btn" data-theme="catppuccin-frappe"><span class="swatch"
+                      style="background:#ca9ee6;border:1px solid #303446"></span>Catppuccin Frappé</button>
+                  <button class="preset-btn" data-theme="catppuccin-macchiato"><span class="swatch"
+                      style="background:#c6a0f6;border:1px solid #24273a"></span>Catppuccin Macchiato</button>
+                  <button class="preset-btn" data-theme="catppuccin-mocha"><span class="swatch"
+                      style="background:#cba6f7;border:1px solid #1e1e2e"></span>Catppuccin Mocha</button>
+                </div>
+
+                <div class="settings-divider"></div>
+                <div class="settings-card-title">Thèmes spéciaux</div>
+                <div class="presets presets-4col">
+                  <button class="preset-btn" data-theme="matrix"><span class="swatch"
+                      style="background:#00ff41;border:1px solid #000"></span>Matrix</button>
+                  <button class="preset-btn" data-theme="cyber"><span class="swatch"
+                      style="background:linear-gradient(135deg,#fcee09,#22d3ee)"></span>Cyberpunk</button>
+                  <button class="preset-btn" data-theme="synthwave"><span class="swatch"
+                      style="background:linear-gradient(135deg,#ff2a85,#38bdf8)"></span>Synthwave 84</button>
+                  <button class="preset-btn" data-theme="dracula"><span class="swatch"
+                      style="background:#bd93f9"></span>Dracula</button>
+                  <button class="preset-btn" data-theme="monokai"><span class="swatch"
+                      style="background:#ffd866"></span>Monokai Pro</button>
+                  <button class="preset-btn" data-theme="amber-crt"><span class="swatch"
+                      style="background:#ffb000;border:1px solid #000"></span>Terminal Ambre</button>
+                  <button class="preset-btn" data-theme="blood-moon"><span class="swatch"
+                      style="background:#dc2626;border:1px solid #000"></span>Lune de Sang</button>
+                  <button class="preset-btn" data-theme="toxic"><span class="swatch"
+                      style="background:#39ff14;border:1px solid #000"></span>Radioactif</button>
+                </div>
+
+                <div class="settings-divider"></div>
+
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Couleur d'accentuation</div>
+                    <div class="muted">Boutons principaux, onglets actifs et barres de progression</div>
+                  </div>
+                  <div class="inline-row" style="align-items:center">
+                    <button class="accent-swatch" data-color="#3b82f6" style="background:#3b82f6" title="Bleu"></button>
+                    <button class="accent-swatch" data-color="#8b5cf6" style="background:#8b5cf6"
+                      title="Violet"></button>
+                    <button class="accent-swatch" data-color="#10b981" style="background:#10b981"
+                      title="Émeraude"></button>
+                    <button class="accent-swatch" data-color="#e11d48" style="background:#e11d48"
+                      title="Corail"></button>
+                    <button class="accent-swatch" data-color="#f59e0b" style="background:#f59e0b"
+                      title="Ambre"></button>
+                    <input id="pref-accent" class="color-pill" type="color" value="#3b82f6" />
+                  </div>
+                </div>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-card-title">Créer un thème personnalisé</div>
+                <div class="inline-row">
+                  <input id="custom-theme-name" type="text" class="text-input"
+                    placeholder="Nom du thème (ex: Mon Thème)" />
+                  <button id="preview-custom-theme-btn" class="btn btn-subtle">Tester</button>
+                  <button id="save-custom-theme-btn" class="btn btn-primary">Sauvegarder</button>
+                </div>
+                <div class="color-grid-3">
+                  <label class="color-field"><span>Fond</span><input id="custom-bg" class="color-pill" type="color"
+                      value="#11141a" /></label>
+                  <label class="color-field"><span>Cartes</span><input id="custom-surface" class="color-pill"
+                      type="color" value="#181c24" /></label>
+                  <label class="color-field"><span>Secondaire</span><input id="custom-surface2" class="color-pill"
+                      type="color" value="#202632" /></label>
+                  <label class="color-field"><span>Bordures</span><input id="custom-border" class="color-pill"
+                      type="color" value="#2a3140" /></label>
+                  <label class="color-field"><span>Texte</span><input id="custom-text" class="color-pill" type="color"
+                      value="#eceff4" /></label>
+                  <label class="color-field"><span>Accent</span><input id="custom-accent" class="color-pill"
+                      type="color" value="#3b82f6" /></label>
+                </div>
+                <div id="custom-themes-list" class="presets"></div>
+              </div>
+            </div>
+
+            <!-- PANEL: LAYOUT -->
+            <div class="settings-panel" data-settings-panel="layout">
+              <div class="settings-panel-head">
+                <h3>Interface &amp; Grille</h3>
+                <p class="muted">Ajustez la densité du catalogue, les arrondis et l'affichage.</p>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Taille des cartes</div>
+                    <div class="muted">Nombre de jeux affichés par ligne dans le catalogue</div>
+                  </div>
+                  <select id="pref-density" class="select-control">
+                    <option value="compact">Compacte</option>
+                    <option value="normal">Normale</option>
+                    <option value="large">Grande</option>
+                  </select>
+                </div>
+
+                <div class="settings-divider"></div>
+
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Arrondi des bordures (<span id="pref-radius-val">10</span>px)</div>
+                    <div class="muted">Rayon appliqué aux cartes, boutons et fenêtres</div>
+                  </div>
+                  <input id="pref-radius" class="range-control" type="range" min="2" max="20" value="10" />
+                </div>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-card-title">Affichage</div>
+                <label class="settings-row settings-toggle-row">
+                  <div>
+                    <div class="settings-row-label">Bannière à la une</div>
+                    <div class="muted">Afficher les derniers ajouts en haut du catalogue</div>
+                  </div>
+                  <input id="pref-show-hero" class="toggle-switch" type="checkbox" checked />
+                </label>
+                <div class="settings-divider"></div>
+                <label class="settings-row settings-toggle-row">
+                  <div>
+                    <div class="settings-row-label">Catégories sur les cartes</div>
+                    <div class="muted">Afficher le genre sous le titre de chaque jeu</div>
+                  </div>
+                  <input id="pref-show-tags" class="toggle-switch" type="checkbox" checked />
+                </label>
+                <div class="settings-divider"></div>
+                <label class="settings-row settings-toggle-row">
+                  <div>
+                    <div class="settings-row-label">Barre supérieure compacte</div>
+                    <div class="muted">Réduit la hauteur de la barre de navigation</div>
+                  </div>
+                  <input id="pref-compact-bar" class="toggle-switch" type="checkbox" />
+                </label>
+                <div class="settings-divider"></div>
+                <label class="settings-row settings-toggle-row">
+                  <div>
+                    <div class="settings-row-label">Animations fluides</div>
+                    <div class="muted">Transitions au survol et changements de vue</div>
+                  </div>
+                  <input id="pref-animations" class="toggle-switch" type="checkbox" checked />
+                </label>
+              </div>
+            </div>
+
+            <!-- PANEL: BRANDING & WALLPAPER -->
+            <div class="settings-panel" data-settings-panel="branding">
+              <div class="settings-panel-head">
+                <h3>Logo &amp; Fond d'écran</h3>
+                <p class="muted">Personnalisez le logo de la barre supérieure et l'arrière-plan.</p>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-card-title">Logo de l'application</div>
+                <div class="settings-logo-bar">
+                  <img id="pref-logo-preview" src="../assets/frostapp.png" class="settings-logo-preview" alt="" />
+                  <div class="settings-logo-controls">
+                    <div class="inline-row">
+                      <label class="btn btn-subtle">
+                        Uploader un fichier
+                        <input id="pref-logo-file" type="file" accept="image/*,.gif" class="hidden" />
+                      </label>
+                      <button id="reset-logo-btn" class="btn btn-subtle">Logo par défaut</button>
+                    </div>
+                    <div class="inline-row">
+                      <input id="pref-logo-url" type="url" class="text-input"
+                        placeholder="Ou coller une URL d'image (https://...)" />
+                      <button id="apply-logo-btn" class="btn btn-primary">Appliquer</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Taille du logo (<span id="pref-logo-size-val">24</span>px)</div>
+                    <div class="muted">Ajuste la taille du logo en haut à gauche</div>
+                  </div>
+                  <input id="pref-logo-size" class="range-control" type="range" min="16" max="44" value="24" />
+                </div>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-card-title">Fond d'écran personnalisé</div>
+                <div class="inline-row">
+                  <input id="pref-bg" type="url" class="text-input" placeholder="URL d'image (https://...)" />
+                  <button id="apply-bg-btn" class="btn btn-primary">Appliquer</button>
+                </div>
+                <div class="inline-row">
+                  <label class="btn btn-subtle" style="flex:1">
+                    Choisir une image locale
+                    <input id="pref-bg-file" type="file" accept="image/*,.gif" class="hidden" />
+                  </label>
+                  <button id="clear-bg-btn" class="btn btn-subtle">Effacer le fond</button>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Opacité du fond (<span id="pref-bg-opacity-val">22</span>%)</div>
+                  </div>
+                  <input id="pref-bg-opacity" class="range-control" type="range" min="5" max="85" value="22" />
+                </div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Flou du fond (<span id="pref-bg-blur-val">0</span>px)</div>
+                  </div>
+                  <input id="pref-bg-blur" class="range-control" type="range" min="0" max="20" value="0" />
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL: APP & UPDATES -->
+            <div class="settings-panel" data-settings-panel="app">
+              <div class="settings-panel-head">
+                <h3>Application &amp; Mises à jour</h3>
+                <p class="muted">Gérez la version installée de sroff-crack.</p>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">sroff-crack</div>
+                    <p class="muted" id="app-update-status">Version installée : <strong
+                        id="app-version-label">—</strong></p>
+                    <div id="settings-update-running-warn" class="update-running-warning hidden" style="margin-top:8px">
+                    </div>
+                  </div>
+                  <button id="check-update-btn" class="btn btn-primary">Vérifier les mises à jour</button>
+                </div>
+                <div class="settings-divider"></div>
+                <label class="settings-row settings-toggle-row">
+                  <div>
+                    <div class="settings-row-label">Discord Rich Presence</div>
+                    <div class="muted">Afficher l'activité et le jeu en cours sur votre profil Discord</div>
+                  </div>
+                  <input id="pref-discord-rpc" class="toggle-switch" type="checkbox" checked />
+                </label>
+                <div class="settings-divider"></div>
+                <label class="settings-row settings-toggle-row">
+                  <div>
+                    <div class="settings-row-label">Overlay en jeu</div>
+                    <div class="muted">Afficher l'overlay personnalisable (Party LAN, FPS/Temp, Amis, Chat) par-dessus les jeux</div>
+                  </div>
+                  <input id="pref-overlay-enabled" class="toggle-switch" type="checkbox" checked />
+                </label>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Raccourci de l'overlay</div>
+                    <div class="muted">Touche(s) pour ouvrir et modifier l'overlay pendant un jeu</div>
+                  </div>
+                  <div class="inline-row" style="gap:6px">
+                    <button id="overlay-shortcut-btn" class="btn btn-secondary" type="button" style="min-width:120px">Ctrl+Tab</button>
+                    <button id="overlay-shortcut-reset" class="btn btn-ghost" type="button" title="Remettre Ctrl+Tab">Défaut</button>
+                  </div>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Nettoyeur d'archives &amp; temporaires</div>
+                    <div class="muted" id="settings-clean-status">Supprime les .rar/.zip/.part orphelins après une extraction annulée ou échouée</div>
+                  </div>
+                  <div class="inline-row" style="gap:6px">
+                    <button id="settings-clean-scan-btn" class="btn btn-secondary" type="button">Scanner</button>
+                    <button id="settings-clean-run-btn" class="btn btn-danger hidden" type="button">Nettoyer</button>
+                  </div>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Pseudo public (Discord / Stats)</div>
+                    <div class="muted">Utilisé pour afficher vos stats avec <code>/stats</code> sans saisir votre email
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <input id="settings-username-input" type="text" class="text-input" placeholder="MonPseudo"
+                      maxlength="20" style="width:160px" />
+                    <button id="settings-username-btn" class="btn btn-primary">Enregistrer</button>
+                  </div>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Compte Discord lié</div>
+                    <div class="muted" id="settings-discord-link-status">Non lié — permet d'utiliser <code>/stats</code>
+                      et <code>/compare @vous</code> directement sur Discord</div>
+                    <div id="settings-discord-code-box" class="muted hidden" style="margin-top:6px"></div>
+                  </div>
+                  <div class="inline-row">
+                    <button id="settings-discord-link-btn" class="btn btn-primary">Lier Discord</button>
+                    <button id="settings-discord-unlink-btn" class="btn btn-subtle hidden">Délier</button>
+                  </div>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Synchronisation Cloud &amp; Bot Discord</div>
+                    <div class="muted">Envoyer manuellement vos temps de jeu et préférences vers le cloud</div>
+                  </div>
+                  <button id="settings-sync-stats-btn" class="btn btn-subtle"><span class="tb-icon" data-tb="refresh"></span> Synchroniser mes stats</button>
+                </div>
+                <div class="settings-divider"></div>
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-row-label">Exclusion Windows Defender</div>
+                    <div class="muted">Exclure le dossier des jeux (<code>sroff-crack-game</code>) de Windows Defender
+                      pour éviter les faux positifs (requiert les droits administrateur)</div>
+                    <p class="muted" id="defender-exclusion-status" style="margin-top:4px"></p>
+                  </div>
+                  <button id="settings-defender-exclusion-btn" class="btn btn-subtle"><span class="tb-icon" data-tb="shield"></span> Ajouter l'exclusion</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL: FEATURE REQUEST -->
+            <div class="settings-panel" data-settings-panel="featurerequest">
+              <div class="settings-panel-head">
+                <h3>Demande d'ajout</h3>
+                <p class="muted">Proposez une nouvelle fonctionnalité ou amélioration directement sur Discord.</p>
+              </div>
+
+              <div id="req-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer une demande d'ajout.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-row">
+                  <div class="settings-row-label">Type de demande</div>
+                  <select id="req-category-select" class="select-control">
+                    <option value="Fonctionnalité app">Fonctionnalité app</option>
+                    <option value="Interface / Thème">Interface / Thème</option>
+                    <option value="Bot Discord">Bot Discord</option>
+                    <option value="Autre">Autre</option>
+                  </select>
+                </div>
+                <input id="req-title-input" type="text" class="text-input"
+                  placeholder="Titre court de la demande (ex: Ajouter un filtre par durée)" maxlength="120" />
+                <textarea id="req-desc-input" class="text-input bug-textarea" rows="5"
+                  placeholder="Décrivez l'ajout ou la fonctionnalité souhaitée..." maxlength="1800"></textarea>
+                <div class="inline-row" style="justify-content:flex-end">
+                  <button id="send-feature-request-btn" class="btn btn-primary">Envoyer la demande</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL: BUG REPORT -->
+            <div class="settings-panel" data-settings-panel="bugreport">
+              <div class="settings-panel-head">
+                <h3>Rapport de bug</h3>
+                <p class="muted">Signalez un problème directement au développeur sur Discord.</p>
+              </div>
+
+              <div id="bug-auth-gate" class="status-banner info hidden"
+                style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <span>Connectez-vous avec Google pour envoyer un rapport de bug.</span>
+                <button type="button" class="btn btn-primary gate-login-btn">Connexion Google</button>
+              </div>
+
+              <div class="settings-card">
+                <div class="settings-row">
+                  <div class="settings-row-label">Catégorie</div>
+                  <select id="bug-category-select" class="select-control">
+                    <option value="Téléchargement">Téléchargement</option>
+                    <option value="Bibliothèque">Bibliothèque</option>
+                    <option value="Catalogue">Catalogue</option>
+                    <option value="Mise à jour">Mise à jour</option>
+                    <option value="Interface">Interface</option>
+                    <option value="Autre">Autre</option>
+                  </select>
+                </div>
+                <input id="bug-title-input" type="text" class="text-input"
+                  placeholder="Titre court du problème (ex: Crash au lancement d'un jeu)" maxlength="120" />
+                <textarea id="bug-desc-input" class="text-input bug-textarea" rows="5"
+                  placeholder="Décrivez ce qui s'est passé et comment reproduire le bug..." maxlength="1800"></textarea>
+                <div class="inline-row" style="justify-content:flex-end">
+                  <button id="send-bug-report-btn" class="btn btn-primary">Envoyer le rapport</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- DISK PICKER -->
+  <div id="disk-modal" class="modal hidden">
+    <div id="disk-backdrop" class="modal-backdrop"></div>
+    <div class="disk-sheet">
+      <h3>Choisir le disque d'installation</h3>
+      <p id="disk-game-label" class="muted"></p>
+      <div id="disk-choices" class="disk-choices"></div>
+      <button id="disk-cancel" class="btn btn-subtle">Annuler</button>
+    </div>
+  </div>
+
+  <!-- MANDATORY PRE-DOWNLOAD TUTORIAL MODAL -->
+  <div id="tuto-modal" class="modal hidden">
+    <div id="tuto-backdrop" class="modal-backdrop"></div>
+    <div class="tuto-sheet">
+      <div class="tuto-sheet-head">
+        <span class="dice-eyebrow">Tutoriel obligatoire</span>
+        <h3 id="tuto-modal-title">Comment télécharger via BuzzHeavier / BZZHR</h3>
+      </div>
+      <div id="tuto-modal-body" class="tuto-steps"></div>
+      <div class="inline-row" style="justify-content:flex-end;margin-top:6px">
+        <button id="tuto-cancel-btn" class="btn btn-subtle">Annuler</button>
+        <button id="tuto-continue-btn" class="btn btn-primary">J'ai compris — Continuer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEDIA LIGHTBOX MODAL -->
+  <div id="media-modal" class="modal hidden">
+    <div id="media-backdrop" class="modal-backdrop"></div>
+    <div class="media-lightbox">
+      <button id="media-close" class="win-btn media-close-btn" title="Fermer"><span class="tb-icon" data-tb="close"></span></button>
+      <button id="media-prev" class="btn btn-subtle media-nav-btn" title="Précédent">‹</button>
+      <div id="media-stage" class="media-stage"></div>
+      <button id="media-next" class="btn btn-subtle media-nav-btn" title="Suivant">›</button>
+      <div id="media-counter" class="media-counter">1 / 1</div>
+    </div>
+  </div>
+
+  <!-- RANDOM GAME ROULETTE OVERLAY -->
+  <div id="dice-overlay" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div id="dice-card" class="roulette-sheet">
+      <div class="dice-eyebrow">Tirage aléatoire</div>
+      <div class="roulette-viewport">
+        <div class="roulette-needle"></div>
+        <div id="dice-strip" class="roulette-strip"></div>
+      </div>
+      <div id="dice-title" class="dice-title">Tirage en cours...</div>
+    </div>
+  </div>
+
+  <!-- AUTO-UPDATE MODAL -->
+  <div id="update-modal" class="modal hidden">
+    <div id="update-backdrop" class="modal-backdrop"></div>
+    <div class="disk-sheet update-sheet">
+      <div class="tuto-sheet-head">
+        <span class="dice-eyebrow">Mise à jour disponible</span>
+        <h3 id="update-modal-title">Nouvelle version disponible</h3>
+      </div>
+      <div id="update-version-badge" class="update-version-badge"></div>
+      <div id="update-release-notes" class="update-notes"></div>
+      <div id="update-running-warning" class="update-running-warning hidden"></div>
+      <div id="update-progress-wrap" class="update-progress-wrap hidden">
+        <div class="dl-bar">
+          <div id="update-progress-fill" class="dl-fill" style="width:0%"></div>
+        </div>
+        <div id="update-progress-text" class="muted" style="font-size:0.82rem;margin-top:6px">Préparation...</div>
+      </div>
+      <div class="inline-row" style="justify-content:flex-end;margin-top:8px">
+        <button id="update-later-btn" class="btn btn-subtle">Plus tard</button>
+        <button id="update-install-btn" class="btn btn-primary">Installer et redémarrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USERNAME SETUP MODAL -->
+  <div id="username-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="disk-sheet">
+      <div class="tuto-sheet-head">
+        <span class="dice-eyebrow">Profil sroff-crack</span>
+        <h3>Choisissez votre pseudo</h3>
+      </div>
+      <p class="muted">Ce pseudo unique sert à retrouver vos stats sur Discord avec <code>/stats</code> (modifiable plus
+        tard dans Paramètres).</p>
+      <input id="setup-username-input" type="text" class="text-input" placeholder="Ex: SroffGamer (3-20 caractères)"
+        maxlength="20" />
+      <div id="setup-username-error" class="muted hidden" style="color:#fda4af"></div>
+      <div class="inline-row" style="justify-content:flex-end;margin-top:4px">
+        <button id="setup-username-btn" class="btn btn-primary">Valider mon pseudo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM UNINSTALL MODAL -->
+  <div id="confirm-uninstall-modal" class="modal hidden">
+    <div id="confirm-uninstall-backdrop" class="modal-backdrop"></div>
+    <div class="confirm-sheet">
+      <div class="confirm-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+          <path d="M10 11v6" />
+          <path d="M14 11v6" />
+          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+        </svg>
+      </div>
+      <h3>Désinstaller le jeu ?</h3>
+      <p class="confirm-desc">Le dossier de <strong id="confirm-uninstall-title"></strong> sera supprimé définitivement
+        de votre disque.</p>
+      <div class="confirm-actions">
+        <button id="confirm-uninstall-cancel" class="btn btn-subtle" type="button">Annuler</button>
+        <button id="confirm-uninstall-ok" class="btn btn-danger" type="button">Désinstaller</button>
+      </div>
+    </div>
+  </div>
+
+  <button id="scroll-top-btn" class="scroll-top-btn hidden" type="button" title="Remonter en haut">↑</button>
+
+  <div id="live-session-pill" class="live-session-pill hidden">
+    <span class="live-session-dot"></span>
+    <span id="live-session-text">En jeu</span>
+  </div>
+
+  <!-- DISCORD-STYLE FRIENDS DRAWER -->
+  <div id="activity-drawer" class="activity-drawer hidden" aria-hidden="true">
+    <div id="activity-backdrop" class="activity-backdrop"></div>
+    <aside class="activity-panel">
+      <div class="activity-header">
+        <div class="activity-title-wrap">
+          <span class="activity-live-dot"></span>
+          <h3>Amis</h3>
+          <span id="activity-header-count" class="activity-header-count">0</span>
+        </div>
+        <div class="activity-header-actions">
+          <button id="activity-refresh-btn" class="btn btn-subtle btn-xs" type="button" title="Actualiser"><span class="tb-icon" data-tb="refresh"></span></button>
+          <button id="activity-close-btn" class="btn btn-subtle btn-xs" type="button" title="Fermer"><span class="tb-icon" data-tb="close"></span></button>
+        </div>
+      </div>
+      <div class="friends-tabs" role="tablist">
+        <button class="friends-tab active" type="button" data-friends-tab="online">En ligne</button>
+        <button class="friends-tab" type="button" data-friends-tab="all">Tous</button>
+        <button class="friends-tab" type="button" data-friends-tab="pending">
+          En attente
+          <span id="friends-pending-badge" class="friends-pending-badge hidden">0</span>
+        </button>
+        <button class="friends-tab friends-tab-add" type="button" data-friends-tab="add">Ajouter</button>
+      </div>
+      <div id="friends-add-panel" class="friends-add-panel hidden">
+        <div class="friends-add-title">Ajouter un ami</div>
+        <p class="friends-add-desc">Entre le pseudo sroff-crack ou l'email de ton ami.</p>
+        <form id="friend-add-form" class="friend-add-form">
+          <input id="friend-add-input" class="friend-add-input" type="text" placeholder="Pseudo ou email..."
+            autocomplete="off" />
+          <button id="friend-add-btn" class="btn btn-primary btn-xs" type="submit">Envoyer</button>
+        </form>
+        <div id="friend-add-feedback" class="friend-add-feedback hidden"></div>
+      </div>
+      <div id="activity-list" class="activity-list">
+        <div class="activity-empty">Chargement des amis...</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- LAN ROOM MODAL -->
+  <div id="lan-room-modal" class="modal hidden" aria-hidden="true">
+    <div id="lan-room-backdrop" class="modal-backdrop"></div>
+    <div class="lan-room-sheet">
+      <div class="lan-room-head">
+        <div class="inline-row" style="align-items:center;gap:10px">
+          <h3 style="margin:0">Room LAN</h3>
+          <span id="lan-net-status" class="lan-status-pill">P2P intégré</span>
+        </div>
+        <button id="lan-room-close" class="btn btn-subtle btn-xs" type="button" title="Fermer"><span class="tb-icon" data-tb="close"></span></button>
+      </div>
+      <div id="lan-room-body" class="lan-room-body"></div>
+    </div>
+  </div>
+
+  <!-- VALORANT-STYLE DETACHED MINI FRIEND CHAT -->
+  <div id="friend-chat-box" class="friend-chat-box hidden">
+    <div id="friend-chat-header" class="friend-chat-header" title="Cliquer pour réduire / agrandir">
+      <div class="friend-chat-peer">
+        <span id="friend-chat-dot" class="friend-chat-dot"></span>
+        <span id="friend-chat-name" class="friend-chat-name">Chat</span>
+        <span id="friend-chat-unread" class="friend-chat-unread hidden">0</span>
+      </div>
+      <div class="friend-chat-actions">
+        <button id="friend-chat-toggle" class="btn btn-subtle btn-xs" type="button"
+          title="Réduire / Agrandir"><span class="tb-icon" data-tb="chevDown"></span></button>
+        <button id="friend-chat-close" class="btn btn-subtle btn-xs" type="button" title="Fermer le chat"><span class="tb-icon" data-tb="close"></span></button>
+      </div>
+    </div>
+    <div id="friend-chat-messages" class="friend-chat-messages"></div>
+    <form id="friend-chat-form" class="friend-chat-form">
+      <input id="friend-chat-input" class="friend-chat-input" type="text" maxlength="500"
+        placeholder="Envoyer un message..." autocomplete="off" />
+      <button id="friend-chat-send" class="btn btn-primary btn-xs" type="submit">Envoyer</button>
+    </form>
+  </div>
+  <!-- REDIST INSTALLER MODAL -->
+  <div id="redist-modal" class="modal hidden">
+    <div id="redist-backdrop" class="modal-backdrop"></div>
+    <div class="disk-sheet">
+      <h3>Prérequis du jeu (_Redist)</h3>
+      <p id="redist-game-label" class="muted"></p>
+      <div id="redist-choices" class="disk-choices"></div>
+      <button id="redist-cancel" class="btn btn-subtle" type="button">Fermer</button>
+    </div>
+  </div>
+
+  <!-- CUSTOM LAUNCH OPTIONS MODAL -->
+  <div id="launch-opts-modal" class="modal hidden">
+    <div id="launch-opts-backdrop" class="modal-backdrop"></div>
+    <div class="disk-sheet launch-opts-sheet">
+      <h3>Options de lancement</h3>
+      <p id="launch-opts-game-label" class="muted"></p>
+      <label class="launch-opts-label" for="launch-opts-args">Arguments de lancement (mods, résolution, API...)</label>
+      <input id="launch-opts-args" class="launch-opts-input" type="text" placeholder="Ex: -dx11 -windowed --enable-mods"
+        autocomplete="off" />
+      <div class="launch-opts-chips">
+        <button class="launch-chip" type="button" data-arg="-dx11">-dx11</button>
+        <button class="launch-chip" type="button" data-arg="-dx12">-dx12</button>
+        <button class="launch-chip" type="button" data-arg="-windowed">-windowed</button>
+        <button class="launch-chip" type="button" data-arg="-fullscreen">-fullscreen</button>
+        <button class="launch-chip" type="button" data-arg="-noborder">-noborder</button>
+        <button class="launch-chip" type="button" data-arg="-skipintro">-skipintro</button>
+      </div>
+      <label class="launch-opts-check">
+        <input id="launch-opts-admin" type="checkbox" />
+        <span>Exécuter en tant qu'administrateur</span>
+      </label>
+      <div class="launch-opts-actions">
+        <button id="launch-opts-cancel" class="btn btn-subtle" type="button">Annuler</button>
+        <button id="launch-opts-save" class="btn btn-primary" type="button">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDP CROP & RESIZE MODAL -->
+  <div id="pdp-crop-modal" class="modal hidden">
+    <div id="pdp-crop-backdrop" class="modal-backdrop"></div>
+    <div class="pdp-crop-sheet">
+      <h3>Recadrer la photo de profil</h3>
+      <p class="muted" style="margin:0;font-size:0.82rem">Glissez pour déplacer • Molette ou curseur pour zoomer</p>
+      <div class="pdp-crop-stage">
+        <canvas id="pdp-crop-canvas" width="260" height="260"></canvas>
+      </div>
+      <div class="pdp-zoom-row">
+        <span class="muted" style="font-size:0.8rem">Zoom</span>
+        <input id="pdp-crop-zoom" class="range-control" type="range" min="1" max="3" step="0.02" value="1" />
+        <span id="pdp-crop-zoom-val" class="muted" style="font-size:0.8rem;min-width:36px;text-align:right">1.0×</span>
+      </div>
+      <div class="inline-row" style="width:100%;justify-content:space-between;margin-top:4px">
+        <button id="pdp-crop-reset" class="btn btn-subtle" type="button">Réinitialiser</button>
+        <div class="inline-row">
+          <button id="pdp-crop-cancel" class="btn btn-subtle" type="button">Annuler</button>
+          <button id="pdp-crop-apply" class="btn btn-primary" type="button">Appliquer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="main_app.js"></script>
+  <script src="gamepad-nav.js"></script>
+</body>
+
+</html>

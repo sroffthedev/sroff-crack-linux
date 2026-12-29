@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>sroff-crack</title>
+    <link rel="icon" href="../assets/frostapp.png">
+    <style>
+        html, body {
+            background: transparent !important;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+        }
+        #particlesBg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: transparent;
+        }
+    </style>
+    <link rel="stylesheet" href="styles/vip-themes.css">
+    <script src="theme-manager.js"></script>
+</head>
+
+<body>
+    <div id="particlesBg"></div>
+    <script>
+        function createParticles() { 
+            const t = document.getElementById("particlesBg"); 
+            if (!t) return;
+            for (let e = 0; e < 30; e++) { 
+                const e = document.createElement("div"); 
+                e.className = "particle"; 
+                const a = 4 * Math.random() + 2, n = 100 * Math.random(), l = 15 * Math.random() + 10, s = 10 * Math.random(); 
+                e.style.width = a + "px", e.style.height = a + "px", e.style.left = n + "%", e.style.animationDuration = l + "s", e.style.animationDelay = s + "s", t.appendChild(e) 
+            } 
+        } 
+        createParticles();
+    </script>
+    <script src="renderer.js"></script>
+</body>
+
+</html>

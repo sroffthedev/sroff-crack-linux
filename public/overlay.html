@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sroff-crack Overlay</title>
+  <style>
+    :root {
+      --ov-text: #f3f5fb;
+      --ov-muted: #9aa4bc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--ov-text);
+    }
+
+    body.is-editing {
+      background: rgba(6, 8, 14, 0.36);
+      backdrop-filter: blur(2px);
+    }
+
+    /* Compact bottom/top dock in Edit Mode (only for toggling hidden widgets & locking) */
+    .edit-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9998;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 32px);
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(15, 18, 26, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    body.is-editing .edit-dock {
+      display: flex;
+    }
+
+    .dock-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .dock-pill.is-hidden-state {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .dock-pill.is-edit-only {
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+
+    .dock-pill.is-always {
+      border-color: rgba(59, 165, 93, 0.6);
+      color: #bbf7d0;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-sm:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-accent {
+      background: #5865f2;
+      border-color: #5865f2;
+    }
+
+    /* Contextual Popover right next to the clicked widget */
+    .item-popover {
+      position: fixed;
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+      width: 268px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(15, 18, 26, 0.97);
+      border: 1px solid rgba(88, 101, 242, 0.55);
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.72);
+      font-size: 12px;
+    }
+
+    body.is-editing .item-popover.is-open {
+      display: flex;
+    }
+
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .pop-title {
+      font-weight: 800;
+      font-size: 12.5px;
+      color: #fff;
+    }
+
+    .pop-close {
+      background: transparent;
+      border: none;
+      color: var(--ov-muted);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .pop-seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .pop-seg-btn {
+      border: none;
+      border-radius: 6px;
+      padding: 4px 5px;
+      background: transparent;
+      color: var(--ov-muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pop-seg-btn.is-active {
+      background: #5865f2;
+      color: #fff;
+    }
+
+    .pop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px 10px;
+    }
+
+    .ctrl-label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      color: var(--ov-muted);
+    }
+
+    .ctrl-row-inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ctrl-label input[type="range"] {
+      width: 100%;
+      accent-color: #5865f2;
+      cursor: pointer;
+    }
+
+    .ctrl-label input[type="color"] {
+      width: 32px;
+      height: 20px;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .pop-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chip-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ov-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip-toggle.is-on {
+      background: rgba(88, 101, 242, 0.28);
+      border-color: #5865f2;
+      color: #fff;
+    }
+
+    /* Overlay widgets */
+    .widget {
+      --w-opacity: 0.9;
+      --w-accent: #5865f2;
+      --w-bg-rgb: 16, 19, 27;
+      --w-scale: 1;
+      --w-radius: 12px;
+      position: fixed;
+      border-radius: var(--w-radius);
+      background: rgba(var(--w-bg-rgb), var(--w-opacity));
+      border: 1px solid rgba(255, 255, 255, calc(0.14 * var(--w-opacity)));
+      box-shadow: 0 8px 26px rgba(0, 0, 0, calc(0.48 * var(--w-opacity)));
+      padding: calc(10px * var(--w-scale));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: calc(12.5px * var(--w-scale));
+    }
+
+    .widget.is-auto-height {
+      height: auto;
+      max-height: 70vh;
+    }
+
+    .widget.is-hidden-widget {
+      display: none !important;
+    }
+
+    body.is-editing .widget {
+      cursor: grab;
+      border: 1.5px dashed var(--w-accent);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    body.is-editing .widget.is-selected {
+      border: 2px solid var(--w-accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-accent) 35%, transparent), 0 10px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    body.is-editing .widget:active {
+      cursor: grabbing;
+    }
+
+    .widget-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: calc(8px * var(--w-scale));
+      padding-bottom: calc(5px * var(--w-scale));
+      border-bottom: 1px solid rgba(255, 255, 255, calc(0.09 * var(--w-opacity)));
+      flex-shrink: 0;
+    }
+
+    .widget-header.is-hidden-header {
+      display: none;
+    }
+
+    .widget-title {
+      font-size: calc(11px * var(--w-scale));
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ov-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .widget-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--w-accent);
+      box-shadow: 0 0 8px var(--w-accent);
+    }
+
+    .widget-badge {
+      font-size: calc(10px * var(--w-scale));
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, calc(0.08 * var(--w-opacity)));
+      color: #dce3f5;
+      font-weight: 700;
+    }
+
+    .resize-handle {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 14px;
+      height: 14px;
+      cursor: nwse-resize;
+      display: none;
+      opacity: 0.9;
+    }
+
+    body.is-editing .resize-handle {
+      display: block;
+    }
+
+    .resize-handle::after {
+      content: '';
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid var(--w-accent);
+      border-bottom: 2px solid var(--w-accent);
+      border-radius: 1px;
+    }
+
+    /* Party & Friends shared list */
+    .party-list {
+      display: flex;
+      flex-direction: column;
+      gap: calc(6px * var(--w-scale));
+      overflow-y: auto;
+    }
+
+    .party-list::-webkit-scrollbar {
+      width: 0;
+    }
+
+    .party-item {
+      display: flex;
+      align-items: center;
+      gap: calc(8px * var(--w-scale));
+      padding: calc(3px * var(--w-scale)) calc(5px * var(--w-scale));
+      border-radius: 8px;
+      background: rgba(255, 255, 255, calc(0.04 * var(--w-opacity)));
+    }
+
+    .party-item.is-offline {
+      opacity: 0.52;
+    }
+
+    .party-av-wrap {
+      position: relative;
+      width: calc(28px * var(--w-scale));
+      height: calc(28px * var(--w-scale));
+      border-radius: 50%;
+      flex-shrink: 0;
+      padding: 1.5px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .party-av-wrap.is-live {
+      border-color: #3ba55d;
+    }
+
+    .party-av-wrap.is-ingame {
+      border-color: var(--w-accent);
+    }
+
+    .party-av {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--w-accent);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: calc(11px * var(--w-scale));
+      color: #fff;
+    }
+
+    .party-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .party-name {
+      font-weight: 700;
+      font-size: calc(12px * var(--w-scale));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(0, 0, 0, calc(0.38 * var(--w-opacity)));
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .party-ip {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: calc(10.5px * var(--w-scale));
+      color: #a5b4fc;
+      flex-shrink: 0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .friend-game {
+      font-size: calc(10.5px * var(--w-scale));
+      color: #93c5fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 120px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .friend-offline-lbl {
+      font-size: calc(10px * var(--w-scale));
+      color: var(--ov-muted);
+      flex-shrink: 0;
+    }
+
+    .party-empty {
+      font-size: calc(11.5px * var(--w-scale));
+      color: var(--ov-muted);
+      padding: 6px 2px;
+      text-align: center;
+    }
+
+    /* Perf grid */
+    .perf-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: calc(6px * var(--w-scale));
+      align-content: start;
+    }
+
+    .perf-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .perf-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: calc(12px * var(--w-scale));
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .perf-lbl {
+      color: var(--ov-muted);
+      font-weight: 600;
+    }
+
+    .perf-val {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .perf-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, calc(0.08 * var(--w-opacity)));
+      overflow: hidden;
+    }
+
+    .perf-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--w-accent);
+      transition: width 0.35s ease;
+    }
+
+    /* Clock widget */
+    .clock-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex: 1;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .clock-time {
+      font-size: calc(19px * var(--w-scale));
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .clock-session {
+      text-align: right;
+      min-width: 0;
+    }
+
+    .clock-game {
+      font-size: calc(11px * var(--w-scale));
+      color: var(--ov-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 120px;
+    }
+
+    .clock-dur {
+      font-size: calc(12px * var(--w-scale));
+      font-weight: 700;
+      color: #a5b4fc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Chat widget */
+    .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: calc(5px * var(--w-scale));
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .chat-list::-webkit-scrollbar {
+      width: 0;
+    }
+
+    .chat-line {
+      font-size: calc(11.5px * var(--w-scale));
+      line-height: 1.35;
+      padding: 3px 6px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, calc(0.04 * var(--w-opacity)));
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      word-break: break-word;
+    }
+
+    .chat-author {
+      font-weight: 700;
+      color: var(--w-accent);
+      margin-right: 4px;
+    }
+
+    .chat-author.is-me {
+      color: #6ee7b7;
+    }
+
+    .chat-time {
+      font-size: calc(10px * var(--w-scale));
+      color: var(--ov-muted);
+      margin-right: 5px;
+    }
+
+    .chat-compose {
+      display: none;
+      margin-top: 8px;
+      gap: 5px;
+      align-items: center;
+    }
+
+    body.is-editing .chat-compose {
+      display: flex;
+    }
+
+    .chat-compose select,
+    .chat-compose input {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 7px;
+      color: #fff;
+      font-size: 11.5px;
+      padding: 4px 7px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .chat-compose select {
+      max-width: 95px;
+    }
+
+    .chat-compose input {
+      flex: 1;
+      min-width: 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- Compact bottom dock (never covers top widgets) -->
+  <div class="edit-dock" id="edit-dock">
+    <button class="dock-pill" data-dock-widget="party" type="button">Party</button>
+    <button class="dock-pill" data-dock-widget="perf" type="button">Système</button>
+    <button class="dock-pill" data-dock-widget="clock" type="button">Horloge</button>
+    <button class="dock-pill" data-dock-widget="friends" type="button">Amis</button>
+    <button class="dock-pill" data-dock-widget="chat" type="button">Chat</button>
+    <button class="dock-pill" data-dock-widget="network" type="button">Réseau</button>
+    <span class="dock-sep"></span>
+    <button class="btn-sm" id="btn-set-default" type="button">Appliquer par défaut</button>
+    <button class="btn-sm" id="btn-reset-layout" type="button">Réinitialiser</button>
+    <button class="btn-sm btn-accent" id="btn-lock-overlay" type="button">Verrouiller (Ctrl+Tab)</button>
+  </div>
+
+  <!-- Contextual Popover positioned right next to clicked widget -->
+  <div class="item-popover" id="item-popover">
+    <div class="pop-head">
+      <span class="pop-title" id="pop-title">Personnaliser</span>
+      <button class="pop-close" id="pop-close" type="button" title="Fermer">✕</button>
+    </div>
+
+    <div class="pop-seg">
+      <button class="pop-seg-btn" data-mode="always" type="button">En jeu</button>
+      <button class="pop-seg-btn" data-mode="edit-only" type="button">Ctrl+Tab</button>
+      <button class="pop-seg-btn" data-mode="hidden" type="button">Masqué</button>
+    </div>
+
+    <div class="pop-grid">
+      <label class="ctrl-label">Opacité <input type="range" id="ctrl-opacity" min="0" max="100" value="90" /></label>
+      <label class="ctrl-label">Taille <input type="range" id="ctrl-scale" min="80" max="140" value="100" /></label>
+      <label class="ctrl-label">Arrondi <input type="range" id="ctrl-radius" min="0" max="24" value="12" /></label>
+      <div class="ctrl-row-inline">
+        <label class="ctrl-label">Accent <input type="color" id="ctrl-accent" value="#5865f2" /></label>
+        <label class="ctrl-label">Fond <input type="color" id="ctrl-bg" value="#10131b" /></label>
+      </div>
+    </div>
+
+    <div class="pop-toggles">
+      <button class="chip-toggle" id="tog-sel-header" type="button">En-tête</button>
+      <button class="chip-toggle sub-opt" data-for="party" id="tog-party-ip" type="button">IP LAN</button>
+      <button class="chip-toggle sub-opt" data-for="perf" id="tog-cpu" type="button">CPU</button>
+      <button class="chip-toggle sub-opt" data-for="perf" id="tog-ram" type="button">RAM</button>
+      <button class="chip-toggle sub-opt" data-for="perf" id="tog-gpu" type="button">GPU</button>
+      <button class="chip-toggle sub-opt" data-for="perf" id="tog-temp" type="button">Temp °C</button>
+      <button class="chip-toggle sub-opt" data-for="perf" id="tog-fps" type="button">FPS</button>
+      <button class="chip-toggle sub-opt" data-for="clock" id="tog-clock-game" type="button">Nom du jeu</button>
+      <button class="chip-toggle sub-opt" data-for="clock" id="tog-clock-dur" type="button">Chrono</button>
+      <button class="chip-toggle sub-opt" data-for="friends" id="tog-friends-game" type="button">Jeu en cours</button>
+      <button class="chip-toggle sub-opt" data-for="friends" id="tog-friends-ingame" type="button">Uniquement en jeu</button>
+      <button class="chip-toggle sub-opt" data-for="chat" id="tog-chat-time" type="button">Heure</button>
+      <button class="chip-toggle sub-opt" data-for="network" id="tog-net-ip" type="button">Mon IP</button>
+      <button class="chip-toggle sub-opt" data-for="network" id="tog-net-peers" type="button">Pairs P2P</button>
+    </div>
+  </div>
+
+  <!-- Widget Party LAN -->
+  <div class="widget is-auto-height" id="w-party" data-widget="party">
+    <div class="widget-header" id="hdr-party">
+      <div class="widget-title"><span class="widget-dot"></span> Party LAN</div>
+      <span class="widget-badge" id="party-badge">0</span>
+    </div>
+    <div class="party-list" id="party-list"></div>
+    <div class="resize-handle" data-resize="party"></div>
+  </div>
+
+  <!-- Widget Perf / Temp -->
+  <div class="widget is-auto-height" id="w-perf" data-widget="perf">
+    <div class="widget-header" id="hdr-perf">
+      <div class="widget-title"><span class="widget-dot"></span> Système</div>
+      <span class="widget-badge" id="perf-fps-badge">-- FPS</span>
+    </div>
+    <div class="perf-grid" id="perf-grid"></div>
+    <div class="resize-handle" data-resize="perf"></div>
+  </div>
+
+  <!-- Widget Horloge & Session -->
+  <div class="widget" id="w-clock" data-widget="clock">
+    <div class="clock-body">
+      <div class="clock-time" id="clock-now">00:00</div>
+      <div class="clock-session" id="clock-session-wrap">
+        <div class="clock-game" id="clock-game">Jeu</div>
+        <div class="clock-dur" id="clock-dur">00:00</div>
+      </div>
+    </div>
+    <div class="resize-handle" data-resize="clock"></div>
+  </div>
+
+  <!-- Widget Amis -->
+  <div class="widget is-auto-height" id="w-friends" data-widget="friends">
+    <div class="widget-header" id="hdr-friends">
+      <div class="widget-title"><span class="widget-dot"></span> Amis</div>
+      <span class="widget-badge" id="friends-badge">0</span>
+    </div>
+    <div class="party-list" id="friends-list"></div>
+    <div class="resize-handle" data-resize="friends"></div>
+  </div>
+
+  <!-- Widget Chat rapide -->
+  <div class="widget is-auto-height" id="w-chat" data-widget="chat">
+    <div class="widget-header" id="hdr-chat">
+      <div class="widget-title"><span class="widget-dot"></span> Chat rapide</div>
+      <span class="widget-badge" id="chat-badge">0</span>
+    </div>
+    <div class="chat-list" id="chat-list"></div>
+    <form class="chat-compose" id="chat-compose-form">
+      <select id="chat-target-select"></select>
+      <input type="text" id="chat-compose-input" placeholder="Répondre..." maxlength="300" />
+      <button class="btn-sm btn-accent" type="submit">OK</button>
+    </form>
+    <div class="resize-handle" data-resize="chat"></div>
+  </div>
+
+  <!-- Widget Réseau LAN -->
+  <div class="widget is-auto-height" id="w-network" data-widget="network">
+    <div class="widget-header" id="hdr-network">
+      <div class="widget-title"><span class="widget-dot"></span> Réseau LAN</div>
+      <span class="widget-badge" id="net-badge">Hors room</span>
+    </div>
+    <div class="perf-grid" id="net-grid"></div>
+    <div class="resize-handle" data-resize="network"></div>
+  </div>
+
+  <script>
+    const AUTO_HEIGHT_WIDGETS = new Set(['party', 'perf', 'friends', 'chat', 'network']);
+    const ALL_WIDGETS = ['party', 'perf', 'clock', 'friends', 'chat', 'network'];
+    const WIDGET_LABELS = {
+      party: 'Party LAN',
+      perf: 'Système',
+      clock: 'Horloge',
+      friends: 'Amis',
+      chat: 'Chat rapide',
+      network: 'Réseau LAN',
+    };
+
+    let state = {
+      editMode: false,
+      game: { key: 'default', title: 'Jeu', startedAt: Date.now() },
+      layout: null,
+      party: { roomName: '', roomCode: '', myAuthorId: '', members: [] },
+      social: { friends: [], chats: [], activeChatFriendId: '', lanConnected: false, lanIp: '', lanPeersCount: 0 },
+      shortcutLabel: 'Ctrl+Tab',
+    };
+
+    let selectedWidget = null;
+
+    let latestMetrics = {
+      cpuPercent: 0,
+      ramPercent: 0,
+      ramUsedGb: 0,
+      ramTotalGb: 0,
+      gpuPercent: null,
+      gpuTemp: null,
+      cpuTemp: null,
+    };
+
+    let currentFps = 60;
+    let fpsFrames = 0;
+    let fpsLastTs = performance.now();
+
+    function fpsLoop(now) {
+      fpsFrames += 1;
+      if (now - fpsLastTs >= 1000) {
+        currentFps = Math.round((fpsFrames * 1000) / (now - fpsLastTs));
+        fpsFrames = 0;
+        fpsLastTs = now;
+        const badge = document.getElementById('perf-fps-badge');
+        if (badge && state.layout?.widgets?.perf?.showFps) {
+          badge.textContent = `${currentFps} FPS`;
+          badge.style.display = '';
+        }
+      }
+      requestAnimationFrame(fpsLoop);
+    }
+    requestAnimationFrame(fpsLoop);
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function hexToRgbString(hex) {
+      const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || '').trim());
+      if (!m) return '16, 19, 27';
+      return `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}`;
+    }
+
+    let saveTimer = null;
+    function scheduleSaveLayout() {
+      if (!state.layout || !state.game?.key) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        window.overlayAPI?.saveLayout?.(state.game.key, state.layout);
+      }, 150);
+    }
+
+    function setToggle(id, on) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('is-on', Boolean(on));
+    }
+
+    function positionPopoverNextTo(widgetName) {
+      const pop = document.getElementById('item-popover');
+      const wEl = document.getElementById(`w-${widgetName}`);
+      if (!pop || !wEl) return;
+      const r = wEl.getBoundingClientRect();
+      const popW = 268;
+      const popH = pop.offsetHeight || 250;
+      let left = r.right + 10;
+      if (left + popW > window.innerWidth - 10) {
+        left = Math.max(10, r.left - popW - 10);
+      }
+      let top = r.top;
+      if (top + popH > window.innerHeight - 65) {
+        top = Math.max(10, window.innerHeight - popH - 65);
+      }
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+
+    function syncDockAndPopover() {
+      const l = state.layout;
+      if (!l) return;
+
+      document.querySelectorAll('[data-dock-widget]').forEach((btn) => {
+        const name = btn.dataset.dockWidget;
+        const mode = l.widgets[name]?.displayMode || 'always';
+        btn.classList.toggle('is-always', mode === 'always');
+        btn.classList.toggle('is-edit-only', mode === 'edit-only');
+        btn.classList.toggle('is-hidden-state', mode === 'hidden');
+      });
+
+      const pop = document.getElementById('item-popover');
+      if (!pop) return;
+      if (!state.editMode || !selectedWidget || !l.widgets[selectedWidget]) {
+        pop.classList.remove('is-open');
+        return;
+      }
+
+      const box = l.widgets[selectedWidget];
+      const mode = box.displayMode || 'always';
+      pop.classList.add('is-open');
+      document.getElementById('pop-title').textContent = WIDGET_LABELS[selectedWidget] || selectedWidget;
+
+      pop.querySelectorAll('[data-mode]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.mode === mode);
+      });
+
+      const headerBtn = document.getElementById('tog-sel-header');
+      if (headerBtn) {
+        headerBtn.style.display = selectedWidget === 'clock' ? 'none' : '';
+        setToggle('tog-sel-header', box.showHeader !== false);
+      }
+
+      document.getElementById('ctrl-opacity').value = String(Math.round((box.opacity ?? 0.9) * 100));
+      document.getElementById('ctrl-scale').value = String(Math.round((box.fontScale ?? 1) * 100));
+      document.getElementById('ctrl-radius').value = String(Math.round(box.radius ?? 12));
+      document.getElementById('ctrl-accent').value = box.accentColor || '#5865f2';
+      document.getElementById('ctrl-bg').value = box.bgColor || '#10131b';
+
+      pop.querySelectorAll('.sub-opt').forEach((el) => {
+        el.style.display = el.dataset.for === selectedWidget ? '' : 'none';
+      });
+
+      setToggle('tog-party-ip', l.widgets.party.showIp !== false);
+      setToggle('tog-cpu', l.widgets.perf.showCpu);
+      setToggle('tog-ram', l.widgets.perf.showRam);
+      setToggle('tog-gpu', l.widgets.perf.showGpu);
+      setToggle('tog-temp', l.widgets.perf.showTemp);
+      setToggle('tog-fps', l.widgets.perf.showFps);
+      setToggle('tog-clock-game', l.widgets.clock.showGame !== false);
+      setToggle('tog-clock-dur', l.widgets.clock.showDuration !== false);
+      setToggle('tog-friends-game', l.widgets.friends?.showGame !== false);
+      setToggle('tog-friends-ingame', Boolean(l.widgets.friends?.onlyInGame));
+      setToggle('tog-chat-time', l.widgets.chat?.showTime !== false);
+      setToggle('tog-net-ip', l.widgets.network?.showIp !== false);
+      setToggle('tog-net-peers', l.widgets.network?.showPeers !== false);
+
+      requestAnimationFrame(() => positionPopoverNextTo(selectedWidget));
+    }
+
+    function applyThemeAndBoxes() {
+      const l = state.layout;
+      if (!l) return;
+      document.body.classList.toggle('is-editing', Boolean(state.editMode));
+
+      const members = Array.isArray(state.party?.members) ? state.party.members : [];
+      for (const name of ALL_WIDGETS) {
+        const el = document.getElementById(`w-${name}`);
+        const box = l.widgets[name];
+        if (!el || !box) continue;
+
+        el.style.setProperty('--w-opacity', String(box.opacity ?? 0.9));
+        el.style.setProperty('--w-accent', String(box.accentColor || '#5865f2'));
+        el.style.setProperty('--w-bg-rgb', hexToRgbString(box.bgColor || '#10131b'));
+        el.style.setProperty('--w-scale', String(box.fontScale ?? 1));
+        el.style.setProperty('--w-radius', `${Number(box.radius ?? 12)}px`);
+
+        el.style.left = `${box.x}px`;
+        el.style.top = `${box.y}px`;
+        el.style.width = `${box.w}px`;
+        el.style.height = AUTO_HEIGHT_WIDGETS.has(name) ? 'auto' : `${box.h}px`;
+
+        const hdr = document.getElementById(`hdr-${name}`);
+        if (hdr) hdr.classList.toggle('is-hidden-header', box.showHeader === false);
+
+        const mode = box.displayMode || (box.visible === false ? 'hidden' : 'always');
+        const hidePartyWhenEmpty = name === 'party' && !state.editMode && members.length === 0;
+        const hiddenInCurrentState = mode === 'hidden' || (mode === 'edit-only' && !state.editMode) || hidePartyWhenEmpty;
+
+        el.classList.toggle('is-hidden-widget', hiddenInCurrentState);
+        el.classList.toggle('is-selected', state.editMode && selectedWidget === name);
+      }
+
+      const lockBtn = document.getElementById('btn-lock-overlay');
+      if (lockBtn) lockBtn.textContent = `Verrouiller (${state.shortcutLabel || 'Ctrl+Tab'})`;
+      const editOnlyBtn = document.querySelector('[data-mode="edit-only"]');
+      if (editOnlyBtn) editOnlyBtn.textContent = state.shortcutLabel || 'Ctrl+Tab';
+
+      syncDockAndPopover();
+    }
+
+    function renderParty() {
+      const list = document.getElementById('party-list');
+      const badge = document.getElementById('party-badge');
+      if (!list || !badge) return;
+      const members = Array.isArray(state.party?.members) ? state.party.members : [];
+      const showIp = state.layout?.widgets?.party?.showIp !== false;
+      badge.textContent = state.party?.roomCode ? `${members.length} · ${state.party.roomCode}` : String(members.length);
+
+      if (members.length === 0) {
+        list.innerHTML = `<div class="party-empty">Aucune Room LAN active.</div>`;
+        return;
+      }
+
+      list.innerHTML = members.map((m) => {
+        const initial = esc((m.username || 'J').slice(0, 1).toUpperCase());
+        const avatarHtml = m.avatarDataUrl
+          ? `<img class="party-av" src="${esc(m.avatarDataUrl)}" alt="" />`
+          : `<div class="party-av">${initial}</div>`;
+        return `
+          <div class="party-item">
+            <div class="party-av-wrap ${m.connected ? 'is-live' : ''}">${avatarHtml}</div>
+            <div class="party-meta">
+              <span class="party-name">${esc(m.username || 'Joueur')}</span>
+              ${showIp ? `<span class="party-ip">${esc(m.virtualIp || '')}</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderPerf() {
+      const grid = document.getElementById('perf-grid');
+      const fpsBadge = document.getElementById('perf-fps-badge');
+      const cfg = state.layout?.widgets?.perf;
+      if (!grid || !cfg) return;
+
+      if (fpsBadge) {
+        fpsBadge.style.display = cfg.showFps ? '' : 'none';
+        fpsBadge.textContent = `${currentFps} FPS`;
+      }
+
+      const rows = [];
+      if (cfg.showCpu) {
+        rows.push(`
+          <div class="perf-row">
+            <div class="perf-line"><span class="perf-lbl">CPU</span><span class="perf-val">${latestMetrics.cpuPercent}%</span></div>
+            <div class="perf-bar"><div class="perf-fill" style="width:${latestMetrics.cpuPercent}%"></div></div>
+          </div>`);
+      }
+      if (cfg.showRam) {
+        rows.push(`
+          <div class="perf-row">
+            <div class="perf-line"><span class="perf-lbl">RAM</span><span class="perf-val">${latestMetrics.ramPercent}% (${latestMetrics.ramUsedGb}/${latestMetrics.ramTotalGb} Go)</span></div>
+            <div class="perf-bar"><div class="perf-fill" style="width:${latestMetrics.ramPercent}%"></div></div>
+          </div>`);
+      }
+      if (cfg.showGpu) {
+        const gpuVal = latestMetrics.gpuPercent !== null ? `${latestMetrics.gpuPercent}%` : 'N/A';
+        const gpuWidth = latestMetrics.gpuPercent !== null ? latestMetrics.gpuPercent : 0;
+        rows.push(`
+          <div class="perf-row">
+            <div class="perf-line"><span class="perf-lbl">GPU</span><span class="perf-val">${gpuVal}</span></div>
+            <div class="perf-bar"><div class="perf-fill" style="width:${gpuWidth}%"></div></div>
+          </div>`);
+      }
+      if (cfg.showTemp) {
+        const parts = [];
+        if (latestMetrics.cpuTemp !== null) parts.push(`CPU ${latestMetrics.cpuTemp}°C`);
+        if (latestMetrics.gpuTemp !== null) parts.push(`GPU ${latestMetrics.gpuTemp}°C`);
+        rows.push(`
+          <div class="perf-row">
+            <div class="perf-line"><span class="perf-lbl">Température</span><span class="perf-val">${parts.length ? parts.join(' · ') : 'N/A'}</span></div>
+          </div>`);
+      }
+
+      grid.innerHTML = rows.join('') || `<div class="party-empty">Toutes les métriques sont masquées.</div>`;
+    }
+
+    function renderFriends() {
+      const list = document.getElementById('friends-list');
+      const badge = document.getElementById('friends-badge');
+      const cfg = state.layout?.widgets?.friends;
+      if (!list || !badge) return;
+      const all = Array.isArray(state.social?.friends) ? state.social.friends : [];
+      const items = cfg?.onlyInGame ? all.filter((f) => Boolean(f.gameTitle)) : all;
+      const onlineCount = all.filter((f) => f.online).length;
+      badge.textContent = `${onlineCount}/${all.length}`;
+
+      if (items.length === 0) {
+        list.innerHTML = `<div class="party-empty">${cfg?.onlyInGame ? 'Aucun ami en jeu.' : 'Aucun ami.'}</div>`;
+        return;
+      }
+
+      list.innerHTML = items.slice(0, 15).map((f) => {
+        const initial = esc((f.username || 'A').slice(0, 1).toUpperCase());
+        const avatarHtml = f.avatarDataUrl
+          ? `<img class="party-av" src="${esc(f.avatarDataUrl)}" alt="" />`
+          : `<div class="party-av">${initial}</div>`;
+        const ringClass = f.gameTitle ? 'is-ingame' : (f.online ? 'is-live' : '');
+        let rightHtml = '';
+        if (!f.online) {
+          rightHtml = `<span class="friend-offline-lbl">Hors ligne</span>`;
+        } else if (cfg?.showGame !== false && f.gameTitle) {
+          rightHtml = `<span class="friend-game">${esc(f.gameTitle)}</span>`;
+        } else {
+          rightHtml = `<span class="friend-offline-lbl" style="color:#6ee7b7">En ligne</span>`;
+        }
+        return `
+          <div class="party-item ${f.online ? '' : 'is-offline'}">
+            <div class="party-av-wrap ${ringClass}">${avatarHtml}</div>
+            <div class="party-meta">
+              <span class="party-name">${esc(f.username || 'Ami')}</span>
+              ${rightHtml}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderChat() {
+      const list = document.getElementById('chat-list');
+      const badge = document.getElementById('chat-badge');
+      const sel = document.getElementById('chat-target-select');
+      const cfg = state.layout?.widgets?.chat;
+      if (!list || !badge) return;
+
+      const chats = Array.isArray(state.social?.chats) ? state.social.chats : [];
+      badge.textContent = String(chats.length);
+      const showTime = cfg?.showTime !== false;
+
+      if (chats.length === 0) {
+        list.innerHTML = `<div class="party-empty">Aucun message récent.</div>`;
+      } else {
+        list.innerHTML = chats.slice(-8).map((c) => {
+          const d = new Date(c.ts || Date.now());
+          const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          return `
+            <div class="chat-line">
+              ${showTime ? `<span class="chat-time">${hhmm}</span>` : ''}
+              <span class="chat-author ${c.isMe ? 'is-me' : ''}">${esc(c.senderName || 'Ami')}:</span>
+              <span>${esc(c.text || '')}</span>
+            </div>`;
+        }).join('');
+        list.scrollTop = list.scrollHeight;
+      }
+
+      if (sel) {
+        const friends = Array.isArray(state.social?.friends) ? state.social.friends : [];
+        const prev = sel.value || state.social?.activeChatFriendId || '';
+        sel.innerHTML = friends.length
+          ? friends.map((f) => `<option value="${esc(f.authorId)}">${esc(f.username || 'Ami')}</option>`).join('')
+          : `<option value="">Aucun ami</option>`;
+        if (prev && friends.some((f) => f.authorId === prev)) sel.value = prev;
+      }
+    }
+
+    function renderNetwork() {
+      const grid = document.getElementById('net-grid');
+      const badge = document.getElementById('net-badge');
+      const cfg = state.layout?.widgets?.network;
+      if (!grid || !badge) return;
+
+      const connected = Boolean(state.social?.lanConnected);
+      badge.textContent = connected ? 'Connecté' : 'Hors room';
+
+      const rows = [];
+      if (cfg?.showIp !== false) {
+        rows.push(`<div class="perf-row"><div class="perf-line"><span class="perf-lbl">Mon IP LAN</span><span class="perf-val">${esc(state.social?.lanIp || '—')}</span></div></div>`);
+      }
+      if (cfg?.showPeers !== false) {
+        rows.push(`<div class="perf-row"><div class="perf-line"><span class="perf-lbl">Pairs P2P</span><span class="perf-val">${Number(state.social?.lanPeersCount || 0)}</span></div></div>`);
+      }
+      grid.innerHTML = rows.join('') || `<div class="party-empty">Aucune info réseau affichée.</div>`;
+    }
+
+    function renderClock() {
+      const nowEl = document.getElementById('clock-now');
+      const gameEl = document.getElementById('clock-game');
+      const durEl = document.getElementById('clock-dur');
+      const wrap = document.getElementById('clock-session-wrap');
+      const cfg = state.layout?.widgets?.clock;
+      if (!nowEl || !gameEl || !durEl) return;
+
+      const d = new Date();
+      nowEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+      const showGame = cfg?.showGame !== false;
+      const showDur = cfg?.showDuration !== false;
+      if (wrap) wrap.style.display = (!showGame && !showDur) ? 'none' : '';
+      gameEl.style.display = showGame ? '' : 'none';
+      durEl.style.display = showDur ? '' : 'none';
+      gameEl.textContent = state.game?.title || 'Jeu';
+
+      const sec = Math.max(0, Math.floor((Date.now() - Number(state.game?.startedAt || Date.now())) / 1000));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      durEl.textContent = h > 0
+        ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    setInterval(renderClock, 1000);
+
+    // Drag & Resize in Edit mode
+    let activeOp = null;
+    document.addEventListener('pointerdown', (e) => {
+      if (!state.editMode || !state.layout) return;
+      if (e.target.closest('#item-popover, #edit-dock, input, select, button, .chat-compose')) return;
+
+      const resizeTarget = e.target.closest('[data-resize]');
+      if (resizeTarget) {
+        const name = resizeTarget.dataset.resize;
+        const box = state.layout.widgets[name];
+        if (!box) return;
+        selectedWidget = name;
+        applyThemeAndBoxes();
+        const rect = document.getElementById(`w-${name}`)?.getBoundingClientRect();
+        activeOp = {
+          type: 'resize',
+          name,
+          startX: e.clientX,
+          startY: e.clientY,
+          origW: box.w,
+          origH: box.h || Math.round(rect?.height || 120),
+        };
+        e.preventDefault();
+        return;
+      }
+
+      const widgetEl = e.target.closest('.widget');
+      if (widgetEl) {
+        const name = widgetEl.dataset.widget;
+        const box = state.layout.widgets[name];
+        if (!box) return;
+        selectedWidget = name;
+        applyThemeAndBoxes();
+        activeOp = { type: 'drag', name, startX: e.clientX, startY: e.clientY, origX: box.x, origY: box.y };
+        e.preventDefault();
+        return;
+      }
+
+      if (selectedWidget) {
+        selectedWidget = null;
+        applyThemeAndBoxes();
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!activeOp || !state.layout) return;
+      const box = state.layout.widgets[activeOp.name];
+      const el = document.getElementById(`w-${activeOp.name}`);
+      if (!box || !el) return;
+      const dx = e.clientX - activeOp.startX;
+      const dy = e.clientY - activeOp.startY;
+      const curH = el.offsetHeight || box.h || 80;
+      if (activeOp.type === 'drag') {
+        box.x = Math.max(0, Math.min(window.innerWidth - box.w, Math.round(activeOp.origX + dx)));
+        box.y = Math.max(0, Math.min(window.innerHeight - curH, Math.round(activeOp.origY + dy)));
+      } else {
+        box.w = Math.max(160, Math.min(window.innerWidth - box.x, Math.round(activeOp.origW + dx)));
+        if (!AUTO_HEIGHT_WIDGETS.has(activeOp.name)) {
+          box.h = Math.max(54, Math.min(window.innerHeight - box.y, Math.round(activeOp.origH + dy)));
+        }
+      }
+      applyThemeAndBoxes();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (activeOp) {
+        activeOp = null;
+        clearTimeout(saveTimer);
+        if (state.layout && state.game?.key) {
+          window.overlayAPI?.saveLayout?.(state.game.key, state.layout);
+        }
+      }
+    });
+
+    // Quick chat reply form
+    document.getElementById('chat-compose-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const sel = document.getElementById('chat-target-select');
+      const inp = document.getElementById('chat-compose-input');
+      const friendAuthorId = sel?.value || '';
+      const text = (inp?.value || '').trim();
+      if (!friendAuthorId || !text) return;
+      window.overlayAPI?.sendChat?.(friendAuthorId, text);
+      if (inp) inp.value = '';
+    });
+
+    // Dock pills: click to show/select widget
+    document.querySelectorAll('[data-dock-widget]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.dockWidget;
+        const box = state.layout?.widgets?.[name];
+        if (!box) return;
+        if ((box.displayMode || 'always') === 'hidden') {
+          box.displayMode = 'edit-only';
+          box.visible = true;
+          scheduleSaveLayout();
+        }
+        selectedWidget = name;
+        applyThemeAndBoxes();
+      });
+    });
+
+    document.getElementById('pop-close')?.addEventListener('click', () => {
+      selectedWidget = null;
+      applyThemeAndBoxes();
+    });
+
+    // 3-state visibility mode buttons
+    document.querySelectorAll('[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+        if (!box) return;
+        box.displayMode = btn.dataset.mode;
+        box.visible = box.displayMode !== 'hidden';
+        if (box.displayMode === 'hidden') selectedWidget = null;
+        applyThemeAndBoxes();
+        scheduleSaveLayout();
+      });
+    });
+
+    // Per-selected-widget controls
+    document.getElementById('tog-sel-header')?.addEventListener('click', () => {
+      const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+      if (!box) return;
+      box.showHeader = box.showHeader === false;
+      applyThemeAndBoxes();
+      scheduleSaveLayout();
+    });
+
+    document.getElementById('ctrl-opacity')?.addEventListener('input', (e) => {
+      const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+      if (!box) return;
+      box.opacity = Number(e.target.value) / 100;
+      applyThemeAndBoxes();
+      scheduleSaveLayout();
+    });
+
+    document.getElementById('ctrl-scale')?.addEventListener('input', (e) => {
+      const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+      if (!box) return;
+      box.fontScale = Number(e.target.value) / 100;
+      applyThemeAndBoxes();
+      scheduleSaveLayout();
+    });
+
+    document.getElementById('ctrl-radius')?.addEventListener('input', (e) => {
+      const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+      if (!box) return;
+      box.radius = Number(e.target.value);
+      applyThemeAndBoxes();
+      scheduleSaveLayout();
+    });
+
+    document.getElementById('ctrl-accent')?.addEventListener('input', (e) => {
+      const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+      if (!box) return;
+      box.accentColor = e.target.value;
+      applyThemeAndBoxes();
+      scheduleSaveLayout();
+    });
+
+    document.getElementById('ctrl-bg')?.addEventListener('input', (e) => {
+      const box = selectedWidget && state.layout?.widgets?.[selectedWidget];
+      if (!box) return;
+      box.bgColor = e.target.value;
+      applyThemeAndBoxes();
+      scheduleSaveLayout();
+    });
+
+    function bindSubToggle(id, getter, setter, after) {
+      document.getElementById(id)?.addEventListener('click', () => {
+        if (!state.layout) return;
+        setter(!getter());
+        applyThemeAndBoxes();
+        if (after) after();
+        scheduleSaveLayout();
+      });
+    }
+
+    bindSubToggle('tog-party-ip', () => state.layout.widgets.party.showIp !== false, (v) => { state.layout.widgets.party.showIp = v; }, renderParty);
+    bindSubToggle('tog-cpu', () => state.layout.widgets.perf.showCpu, (v) => { state.layout.widgets.perf.showCpu = v; }, renderPerf);
+    bindSubToggle('tog-ram', () => state.layout.widgets.perf.showRam, (v) => { state.layout.widgets.perf.showRam = v; }, renderPerf);
+    bindSubToggle('tog-gpu', () => state.layout.widgets.perf.showGpu, (v) => { state.layout.widgets.perf.showGpu = v; }, renderPerf);
+    bindSubToggle('tog-temp', () => state.layout.widgets.perf.showTemp, (v) => { state.layout.widgets.perf.showTemp = v; }, renderPerf);
+    bindSubToggle('tog-fps', () => state.layout.widgets.perf.showFps, (v) => { state.layout.widgets.perf.showFps = v; }, renderPerf);
+    bindSubToggle('tog-clock-game', () => state.layout.widgets.clock.showGame !== false, (v) => { state.layout.widgets.clock.showGame = v; }, renderClock);
+    bindSubToggle('tog-clock-dur', () => state.layout.widgets.clock.showDuration !== false, (v) => { state.layout.widgets.clock.showDuration = v; }, renderClock);
+    bindSubToggle('tog-friends-game', () => state.layout.widgets.friends.showGame !== false, (v) => { state.layout.widgets.friends.showGame = v; }, renderFriends);
+    bindSubToggle('tog-friends-ingame', () => Boolean(state.layout.widgets.friends.onlyInGame), (v) => { state.layout.widgets.friends.onlyInGame = v; }, renderFriends);
+    bindSubToggle('tog-chat-time', () => state.layout.widgets.chat.showTime !== false, (v) => { state.layout.widgets.chat.showTime = v; }, renderChat);
+    bindSubToggle('tog-net-ip', () => state.layout.widgets.network.showIp !== false, (v) => { state.layout.widgets.network.showIp = v; }, renderNetwork);
+    bindSubToggle('tog-net-peers', () => state.layout.widgets.network.showPeers !== false, (v) => { state.layout.widgets.network.showPeers = v; }, renderNetwork);
+
+    document.getElementById('btn-set-default')?.addEventListener('click', async () => {
+      if (!state.layout) return;
+      await window.overlayAPI?.setDefaultLayout?.(state.layout);
+      const btn = document.getElementById('btn-set-default');
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = 'Défini par défaut ✓';
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      }
+    });
+
+    document.getElementById('btn-reset-layout')?.addEventListener('click', () => {
+      if (state.game?.key) window.overlayAPI?.resetLayout?.(state.game.key);
+    });
+
+    document.getElementById('btn-lock-overlay')?.addEventListener('click', () => {
+      selectedWidget = null;
+      window.overlayAPI?.toggleEdit?.(false);
+    });
+
+    function applyIncomingState(next) {
+      if (!next) return;
+      if (activeOp) {
+        state = {
+          ...state,
+          editMode: typeof next.editMode === 'boolean' ? next.editMode : state.editMode,
+          game: next.game || state.game,
+          party: next.party || state.party,
+          social: next.social || state.social,
+        };
+      } else {
+        state = { ...state, ...next };
+      }
+      if (!state.editMode) selectedWidget = null;
+      applyThemeAndBoxes();
+      renderParty();
+      renderPerf();
+      renderClock();
+      renderFriends();
+      renderChat();
+      renderNetwork();
+    }
+
+    window.overlayAPI?.onState?.(applyIncomingState);
+    window.overlayAPI?.onParty?.((party) => {
+      state.party = party || { roomName: '', roomCode: '', myAuthorId: '', members: [] };
+      applyThemeAndBoxes();
+      renderParty();
+    });
+    window.overlayAPI?.onSocial?.((social) => {
+      state.social = social || { friends: [], chats: [], activeChatFriendId: '', lanConnected: false, lanIp: '', lanPeersCount: 0 };
+      applyThemeAndBoxes();
+      renderFriends();
+      renderChat();
+      renderNetwork();
+    });
+    window.overlayAPI?.onMetrics?.((m) => {
+      latestMetrics = { ...latestMetrics, ...(m || {}) };
+      renderPerf();
+    });
+
+    window.overlayAPI?.getState?.().then(applyIncomingState).catch(() => {});
+  </script>
+</body>
+</html>

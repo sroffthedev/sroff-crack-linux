@@ -1,0 +1,67 @@
+{
+  "name": "sroff-crack",
+  "version": "4.4.61",
+  "description": "sroff-crack (Linux)",
+  "author": "sroff",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --linux AppImage deb"
+  },
+  "build": {
+    "appId": "com.sroff.crack",
+    "productName": "sroff-crack",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "public/**/*",
+      "assets/**/*",
+      "sound/**/*",
+      "python/**/*",
+      "lan-tun/linux-tun-helper.py",
+      "ublock-origin/**/*",
+      "package.json",
+      "!python/**/__pycache__/**"
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/frostapp.png",
+      "category": "Game",
+      "artifactName": "sroff-crack-${version}-${arch}.${ext}",
+      "desktop": {
+        "Name": "sroff-crack",
+        "Comment": "Lanceur de jeux et LAN sroff-crack",
+        "Categories": "Game;",
+        "MimeType": "x-scheme-handler/sroffcrack;"
+      }
+    }
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.75.0",
+    "@tabler/icons": "^3.63.0",
+    "check-disk-space": "^3.4.0",
+    "discord-rpc": "^4.0.1",
+    "dotenv": "^17.2.3",
+    "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
