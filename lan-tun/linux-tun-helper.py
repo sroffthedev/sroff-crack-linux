@@ -21,6 +21,22 @@ IFF_NO_PI = 0x1000
 IFACE_NAME = "sroff0"
 
 IP_BIN = shutil.which("ip") or next((p for p in ("/sbin/ip", "/usr/sbin/ip", "/bin/ip") if os.path.exists(p)), "ip")
+MODPROBE_BIN = shutil.which("modprobe") or next((p for p in ("/sbin/modprobe", "/usr/sbin/modprobe") if os.path.exists(p)), "modprobe")
+
+
+def ensure_tun_device():
+    if os.path.exists("/dev/net/tun"):
+        return
+    try:
+        subprocess.run([MODPROBE_BIN, "tun"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    if not os.path.exists("/dev/net/tun"):
+        try:
+            os.makedirs("/dev/net", exist_ok=True)
+            os.mknod("/dev/net/tun", 0o666 | 0o020000, os.makedev(10, 200))
+        except Exception:
+            pass
 
 
 def run_ip(args):
@@ -41,8 +57,13 @@ def main():
     args = parser.parse_args()
 
     cleanup_iface()
+    ensure_tun_device()
 
-    tun_fd = os.open("/dev/net/tun", os.O_RDWR)
+    try:
+        tun_fd = os.open("/dev/net/tun", os.O_RDWR)
+    except OSError as exc:
+        sys.stderr.write(f"Impossible d'ouvrir /dev/net/tun ({exc}). Si tu es dans un conteneur Docker/VM, vérifie --device /dev/net/tun ou modprobe tun.\n")
+        sys.exit(1)
     ifr = struct.pack("16sH", IFACE_NAME.encode("ascii"), IFF_TUN | IFF_NO_PI)
     fcntl.ioctl(tun_fd, TUNSETIFF, ifr)
 

@@ -3227,9 +3227,6 @@ ipcMain.handle('lan-tun-start', async (event, { myIp, peers }) => {
             return { ok: false, error: err?.message || 'Impossible de préparer tun-helper.exe.' };
         }
     } else {
-        if (!fs.existsSync('/dev/net/tun')) {
-            return { ok: false, error: 'Périphérique /dev/net/tun introuvable sur ce noyau Linux.' };
-        }
         try {
             fs.mkdirSync(tunWorkDir, { recursive: true, mode: 0o755 });
             try { fs.chmodSync(tunWorkDir, 0o755); } catch {}
