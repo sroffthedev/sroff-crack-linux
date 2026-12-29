@@ -779,6 +779,33 @@ ipcMain.handle('updater-save-splash-theme', async (_event, theme) => {
 
 ipcMain.handle('updater-check', async () => {
     const fetch = require('node-fetch');
+    if (process.platform !== 'win32') {
+        try {
+            const ghRes = await fetch('https://api.github.com/repos/sroffthedev/sroff-crack-linux/releases/latest', {
+                timeout: 12000,
+                headers: { 'User-Agent': 'SroffCrackApp', Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' },
+            });
+            if (ghRes.ok) {
+                const rel = await ghRes.json();
+                const latestVersion = String(rel.tag_name || LOCAL_VERSION).replace(/^v/i, '').trim();
+                const assets = Array.isArray(rel.assets) ? rel.assets : [];
+                const appImg = assets.find((a) => /\.appimage$/i.test(String(a?.name || '')));
+                const downloadUrl = String(appImg?.browser_download_url || '').trim();
+                const updateAvailable = Boolean(downloadUrl && isNewerSemver(latestVersion, LOCAL_VERSION));
+                return {
+                    ok: true,
+                    updateAvailable,
+                    currentVersion: LOCAL_VERSION,
+                    latestVersion,
+                    minPatchVersion: '',
+                    needsFullInstall: true,
+                    downloadUrl,
+                    releaseNotes: String(rel.body || '').trim(),
+                    mandatory: false,
+                };
+            }
+        } catch {}
+    }
     try {
         const res = await fetch(`${APP_VERSION_ENDPOINT}?t=${Date.now()}&v=${encodeURIComponent(LOCAL_VERSION)}`, {
             timeout: 12000,
@@ -788,6 +815,22 @@ ipcMain.handle('updater-check', async () => {
             return { ok: false, error: `Serveur indisponible (${res.status})`, currentVersion: LOCAL_VERSION };
         }
         const data = await res.json();
+        if (process.platform !== 'win32') {
+            const linuxUrl = String(data.linuxDownloadUrl || '').trim();
+            const linuxVer = String(data.linuxVersion || data.version || LOCAL_VERSION).trim();
+            const updateAvailable = Boolean(linuxUrl && isNewerSemver(linuxVer, LOCAL_VERSION));
+            return {
+                ok: true,
+                updateAvailable,
+                currentVersion: LOCAL_VERSION,
+                latestVersion: linuxVer,
+                minPatchVersion: '',
+                needsFullInstall: true,
+                downloadUrl: linuxUrl,
+                releaseNotes: String(data.releaseNotes || '').trim(),
+                mandatory: Boolean(data.mandatory),
+            };
+        }
         const latestVersion = String(data.version || LOCAL_VERSION).trim();
         const minPatchVersion = String(data.minPatchVersion || '').trim();
         const needsFullInstall = Boolean(minPatchVersion && isNewerSemver(minPatchVersion, LOCAL_VERSION));
@@ -823,8 +866,9 @@ ipcMain.handle('updater-download-and-install', async (event, downloadUrl) => {
 
     const cleanPath = targetUrl.split('?')[0].toLowerCase();
     const isExe = cleanPath.endsWith('.exe');
+    const isAppImage = cleanPath.endsWith('.appimage');
     const isZip = cleanPath.endsWith('.zip');
-    if (!isExe && !isZip) {
+    if (!isExe && !isAppImage && !isZip) {
         await shell.openExternal(targetUrl);
         return { ok: true, openedExternal: true };
     }
@@ -832,7 +876,7 @@ ipcMain.handle('updater-download-and-install', async (event, downloadUrl) => {
     try {
         const updateDir = path.join(os.tmpdir(), 'sroff-crack-update');
         fs.mkdirSync(updateDir, { recursive: true });
-        const ext = isExe ? '.exe' : '.zip';
+        const ext = isExe ? '.exe' : (isAppImage ? '.AppImage' : '.zip');
         const fileName = `sroff-crack-update-${Date.now()}${ext}`;
         const destFile = path.join(updateDir, fileName);
 
@@ -892,6 +936,40 @@ ipcMain.handle('updater-download-and-install', async (event, downloadUrl) => {
             p.unref();
         };
 
+        if (isAppImage) {
+            event.sender.send('updater-progress', { percent: 100, status: 'Installation du nouvel AppImage...' });
+            try { fs.chmodSync(destFile, 0o755); } catch {}
+            const currentAppImage = process.env.APPIMAGE || '';
+            const shPath = path.join(updateDir, 'apply-appimage.sh');
+            const escSh = (s) => `'${String(s || '').replace(/'/g, `'\\''`)}'`;
+            const targetBin = currentAppImage || destFile;
+            const shLines = [
+                '#!/bin/sh',
+                `TARGET_PID=${process.pid}`,
+                'i=0',
+                'while [ $i -lt 30 ] && kill -0 "$TARGET_PID" 2>/dev/null; do',
+                '  sleep 0.25',
+                '  i=$((i + 1))',
+                'done',
+                ...(currentAppImage
+                    ? [
+                        `cp -f ${escSh(destFile)} ${escSh(currentAppImage)}`,
+                        `chmod +x ${escSh(currentAppImage)}`,
+                        `rm -f ${escSh(destFile)}`,
+                    ]
+                    : []),
+                `nohup ${escSh(targetBin)} --appimage-extract-and-run --no-sandbox >/dev/null 2>&1 &`,
+                `rm -f ${escSh(shPath)}`,
+            ];
+            fs.writeFileSync(shPath, shLines.join('\n') + '\n', { encoding: 'utf8', mode: 0o755 });
+            try { fs.chmodSync(shPath, 0o755); } catch {}
+            const p = spawn('/bin/sh', [shPath], { detached: true, stdio: 'ignore' });
+            p.unref();
+            isQuitting = true;
+            setTimeout(() => app.quit(), 400);
+            return { ok: true, installing: true };
+        }
+
         if (isExe) {
             event.sender.send('updater-progress', { percent: 100, status: 'Installation de la mise à jour...' });
             launchInstallerAfterQuit(destFile);
@@ -941,6 +1019,38 @@ ipcMain.handle('updater-download-and-install', async (event, downloadUrl) => {
                 ? path.join(path.dirname(process.execPath), 'resources', 'app')
                 : path.dirname(process.execPath))
             : path.resolve(__dirname, '..');
+
+        if (process.platform !== 'win32') {
+            if (process.env.APPIMAGE) {
+                return { ok: false, error: 'Patch .zip impossible dans un AppImage en lecture seule. Utilisez la mise à jour .AppImage.' };
+            }
+            const shPath = path.join(updateDir, 'apply-update.sh');
+            const escSh = (s) => `'${String(s || '').replace(/'/g, `'\\''`)}'`;
+            const relaunchCmd = app.isPackaged
+                ? `${escSh(process.execPath)} --no-sandbox`
+                : `${escSh(process.execPath)} ${escSh(appTargetDir)} --no-sandbox`;
+            const shLines = [
+                '#!/bin/sh',
+                `TARGET_PID=${process.pid}`,
+                'i=0',
+                'while [ $i -lt 30 ] && kill -0 "$TARGET_PID" 2>/dev/null; do',
+                '  sleep 0.25',
+                '  i=$((i + 1))',
+                'done',
+                `mkdir -p ${escSh(appTargetDir)}`,
+                `cp -rf ${escSh(sourceDir)}/. ${escSh(appTargetDir)}/`,
+                `nohup ${relaunchCmd} >/dev/null 2>&1 &`,
+                `rm -rf ${escSh(extractDir)} ${escSh(shPath)}`,
+            ];
+            fs.writeFileSync(shPath, shLines.join('\n') + '\n', { encoding: 'utf8', mode: 0o755 });
+            try { fs.chmodSync(shPath, 0o755); } catch {}
+            const p = spawn('/bin/sh', [shPath], { detached: true, stdio: 'ignore' });
+            p.unref();
+            isQuitting = true;
+            setTimeout(() => app.quit(), 400);
+            return { ok: true, installing: true };
+        }
+
         const relaunchExe = process.execPath;
         const relaunchArgs = app.isPackaged ? '' : `"${appTargetDir}"`;
         const psPath = path.join(updateDir, 'apply-update.ps1');
@@ -2585,6 +2695,9 @@ ipcMain.handle('playtime-stop-game', async (_event, gameTitle) => {
             spawn('taskkill', ['/pid', String(active.pid), '/T', '/F'], { windowsHide: true });
         } else {
             active.child?.kill('SIGKILL');
+            if (active.watchFolder) {
+                await killProcessesInFolder(active.watchFolder);
+            }
         }
     } catch {}
     return { ok: true };
@@ -3415,27 +3528,29 @@ function setupTrayAndProtocol() {
         if (app.isPackaged) {
             app.setAsDefaultProtocolClient('sroffcrack');
             try {
-                const icoPath = path.join(__dirname, '..', 'assets', 'frostapp.ico');
-                const pngPath = path.join(__dirname, '..', 'assets', 'frostapp.png');
-                const iconUri = fs.existsSync(pngPath) ? pngPath : icoPath;
-                spawn('reg.exe', [
-                    'add', 'HKCU\\Software\\Classes\\AppUserModelId\\com.sroff.crack',
-                    '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'sroff-crack', '/f',
-                ], { windowsHide: true, stdio: 'ignore' });
-                if (fs.existsSync(iconUri)) {
+                if (process.platform === 'win32') {
+                    const icoPath = path.join(__dirname, '..', 'assets', 'frostapp.ico');
+                    const pngPath = path.join(__dirname, '..', 'assets', 'frostapp.png');
+                    const iconUri = fs.existsSync(pngPath) ? pngPath : icoPath;
                     spawn('reg.exe', [
                         'add', 'HKCU\\Software\\Classes\\AppUserModelId\\com.sroff.crack',
-                        '/v', 'IconUri', '/t', 'REG_SZ', '/d', iconUri, '/f',
+                        '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'sroff-crack', '/f',
                     ], { windowsHide: true, stdio: 'ignore' });
-                }
-                const smAppLnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'sroff-crack.lnk');
-                if (shell.writeShortcutLink) {
-                    shell.writeShortcutLink(smAppLnk, fs.existsSync(smAppLnk) ? 'replace' : 'create', {
-                        target: process.execPath,
-                        icon: fs.existsSync(icoPath) ? icoPath : process.execPath,
-                        iconIndex: 0,
-                        appUserModelId: 'com.sroff.crack',
-                    });
+                    if (fs.existsSync(iconUri)) {
+                        spawn('reg.exe', [
+                            'add', 'HKCU\\Software\\Classes\\AppUserModelId\\com.sroff.crack',
+                            '/v', 'IconUri', '/t', 'REG_SZ', '/d', iconUri, '/f',
+                        ], { windowsHide: true, stdio: 'ignore' });
+                    }
+                    const smAppLnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'sroff-crack.lnk');
+                    if (shell.writeShortcutLink) {
+                        shell.writeShortcutLink(smAppLnk, fs.existsSync(smAppLnk) ? 'replace' : 'create', {
+                            target: process.execPath,
+                            icon: fs.existsSync(icoPath) ? icoPath : process.execPath,
+                            iconIndex: 0,
+                            appUserModelId: 'com.sroff.crack',
+                        });
+                    }
                 }
 
                 const verFile = path.join(app.getPath('userData'), 'last-run-version.txt');
