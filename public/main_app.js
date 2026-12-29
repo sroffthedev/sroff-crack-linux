@@ -3576,7 +3576,7 @@ pageDlActions.addEventListener('click', async (e) => {
     }
 
     const safeTitle = (game.title || 'Game').replace(/[<>:"/\\|?*]/g, '-');
-    const isLinux = Boolean(window.platformAPI?.isLinux);
+    const isLinux = Boolean(window.platformAPI?.isLinux || /linux/i.test(navigator.platform || '') || /linux/i.test(navigator.userAgent || ''));
     const destination = isLinux
       ? `${drive.replace(/\/+$/, '')}/sroff-crack-game/${safeTitle}`
       : `${drive}sroff-crack-game\\${safeTitle}`;
@@ -5585,7 +5585,8 @@ function renderLivePresenceUI(forceListRender = false) {
         if (!currentLanRoom) {
           const tunRes = await window.lanAPI?.startTun?.({ myIp: '10.66.0.1', peers: [] });
           if (!tunRes?.ok) {
-            const msg = window.platformAPI?.isLinux
+            const isLin = Boolean(window.platformAPI?.isLinux || /linux/i.test(navigator.platform || '') || /linux/i.test(navigator.userAgent || ''));
+            const msg = isLin
               ? (tunRes?.error || 'Valide la fenêtre d\'autorisation root (pkexec) pour activer le mode multijoueur.')
               : 'Clique sur « Oui » dans la fenêtre Windows pour activer le mode multijoueur.';
             showToast(msg, 'error');
@@ -7103,14 +7104,15 @@ document.getElementById('lan-room-body')?.addEventListener('submit', async (e) =
     e.preventDefault();
     const btn = document.getElementById('lan-create-submit');
     const nameVal = document.getElementById('lan-create-name')?.value || '';
+    const isLin = Boolean(window.platformAPI?.isLinux || /linux/i.test(navigator.platform || '') || /linux/i.test(navigator.userAgent || ''));
     if (btn) {
       btn.disabled = true;
-      btn.textContent = window.platformAPI?.isLinux ? 'Autorisation système...' : 'Autorisation Windows...';
+      btn.textContent = isLin ? 'Autorisation système...' : 'Autorisation Windows...';
     }
     try {
       const tunRes = await window.lanAPI?.startTun?.({ myIp: '10.66.0.1', peers: [] });
       if (!tunRes?.ok) {
-        const msg = window.platformAPI?.isLinux
+        const msg = isLin
           ? (tunRes?.error || 'Valide la fenêtre d\'autorisation root (pkexec) pour activer le mode multijoueur.')
           : 'Clique sur « Oui » dans la fenêtre Windows pour activer le mode multijoueur.';
         showToast(msg, 'error');

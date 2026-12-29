@@ -109,5 +109,5 @@ contextBridge.exposeInMainWorld('cleanupAPI', {
 contextBridge.exposeInMainWorld('platformAPI', {
     platform: process.platform,
     isLinux: process.platform === 'linux',
-    sep: require('path').sep,
+    sep: process.platform === 'win32' ? '\\' : '/',
 });
